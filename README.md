@@ -18,3 +18,7 @@ pay-per-call and subscription options.
 Open-Meteo: Operates an open REST endpoint (https://api.open-meteo.com/v1/forecast) that can be queried directly without mandatory API key authentication for standard requests.
 
 <img width="2720" height="1530" alt="Weather_Station_Telemetry_Operational_Guide55" src="https://github.com/user-attachments/assets/7d508d6b-0daf-402a-8a39-d21ac052af5c" />
+
+The Sources tool is where you debug JavaScript. To open DevTools, right-click the webpage, and then select Inspect. Or, press Ctrl+Shift+I (Windows, Linux) or Command+Option+I (macOS). DevTools opens: Select the Sources tool. Select the Page tab, and then select the JavaScript file, get-started.js:
+
+<img width="916" height="494" alt="1512_jsinspect_stationmap_Screenshot 2026-12-27113018" src="https://github.com/user-attachments/assets/e8e06a29-0754-436e-a161-730e3a517982" />
