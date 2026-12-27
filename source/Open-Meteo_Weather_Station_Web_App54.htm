@@ -1,0 +1,2784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="dashboard">
+  <meta name="design-style" content="carbon">
+  <title>Open-Meteo Weather Station mX52 — Live Telemetry &amp; 7-Day Forecast</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Carbon palette tokens */
+      --background: #ffffff;
+      --surface-container-low: #f4f4f4;
+      --surface-container: #f4f4f4;
+      --surface-container-high: #e0e0e0;
+
+      --on-surface: #161616;
+      --on-surface-variant: #525252;
+
+      --outline: #8d8d8d;
+      --outline-variant: #e0e0e0;
+
+      --primary: #0f62fe;
+      --on-primary: #ffffff;
+      --primary-hover: #0353e9;
+      --primary-container: #d0e2ff;
+      --on-primary-container: #161616;
+      --secondary: #6f6f6f;
+      --tertiary: #198038;
+      --error: #da1e28;
+      --on-error: #ffffff;
+
+      /* Data series */
+      --data-1: #0f62fe;
+      --data-2: #6929c4;
+      --data-3: #005d5d;
+      --data-4: #9f1853;
+      --data-context: #8d8d8d;
+
+      /* Vector map surface tokens */
+      --map-ocean: #dce8f2;
+      --map-land: #e8e8e8;
+      --map-border: #8d8d8d;
+      --map-land-active: #d0e2ff;
+
+      /* Semantic UI tokens */
+      --positive: #198038;
+      --warning: #8e6a00;
+      --focus: #0f62fe;
+
+      /* Fonts */
+      --font-headline: 'IBM Plex Sans', sans-serif;
+      --font-body: 'IBM Plex Sans', sans-serif;
+      --font-label: 'IBM Plex Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.125rem;
+      --rounded-lg: 0.25rem;
+      --rounded-full: 0.75rem;
+
+      /* Style effects */
+      --shadow-1: 0 2px 6px rgb(0 0 0 / 0.1);
+      --shadow-2: 0 4px 12px rgb(0 0 0 / 0.12);
+      --rule: 1px solid var(--outline-variant);
+      --field-rule: 1px solid var(--outline);
+      --indicator: 2px solid var(--primary);
+
+      /* Type scale (Dashboard) */
+      --display-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+      --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.5;
+    }
+    header { position: static !important; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1320px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Typography helpers */
+    .mono-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+      display: block;
+    }
+    .mono-value {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Header */
+    .station-header {
+      border-bottom: var(--rule);
+      padding-bottom: var(--space-lg);
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: end;
+    }
+    .station-title {
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 300;
+      letter-spacing: 0;
+      line-height: 1.15;
+      margin: var(--space-xs) 0 var(--space-sm) 0;
+    }
+    .station-title strong { font-weight: 600; }
+    .station-subtitle {
+      margin: 0;
+      color: var(--on-surface-variant);
+      max-width: 65ch;
+      font-size: 0.9375rem;
+    }
+
+    .header-search-box {
+      background: var(--surface-container);
+      padding: var(--space-md);
+      border-bottom: var(--indicator);
+    }
+
+    /* Form Controls */
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+      display: block;
+      margin-bottom: var(--space-xs);
+    }
+    .input-row {
+      display: flex;
+      gap: var(--space-sm);
+      align-items: end;
+    }
+    .input-row .field-wrap { flex: 1 1 auto; }
+
+    .carbon-input,
+    .carbon-select {
+      width: 100%;
+      height: 44px;
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border: 0;
+      border-bottom: var(--field-rule);
+      border-radius: 0;
+      padding: 0 var(--space-md);
+      font-size: 0.9375rem;
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .carbon-input:hover,
+    .carbon-select:hover {
+      background: var(--surface-container-high);
+    }
+    .carbon-select {
+      padding-right: var(--space-xl);
+      cursor: pointer;
+    }
+    .carbon-input.is-error {
+      border-bottom-color: var(--error);
+    }
+
+    /* Buttons (Carbon square corners, 44px touch targets) */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-lg) var(--space-sm) var(--space-md);
+      border: 1px solid transparent;
+      border-radius: 0;
+      font-size: 0.875rem;
+      font-weight: 400;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary {
+      background: transparent;
+      color: var(--primary);
+      border-color: var(--primary);
+    }
+    .btn-secondary:hover { background: var(--primary-container); color: var(--on-primary-container); }
+    .btn-ghost {
+      background: var(--surface-container);
+      color: var(--on-surface);
+      border-color: var(--outline-variant);
+    }
+    .btn-ghost:hover { background: var(--surface-container-high); }
+    .btn-compact {
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+    }
+
+    /* Control Deck */
+    .control-deck {
+      background: var(--surface-container);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .control-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.75fr) minmax(0, 0.75fr) auto auto;
+      gap: var(--space-md);
+      align-items: end;
+    }
+    .control-grid .carbon-input,
+    .control-grid .carbon-select {
+      background: var(--background);
+    }
+
+    .unit-toggle {
+      display: inline-flex;
+      border: 1px solid var(--outline);
+      background: var(--background);
+      height: 44px;
+    }
+    .unit-btn {
+      min-width: 48px;
+      height: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: 0.875rem;
+      cursor: pointer;
+      padding: 0 var(--space-md);
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .unit-btn.is-active {
+      background: var(--primary);
+      color: var(--on-primary);
+      font-weight: 600;
+    }
+    .action-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: end;
+    }
+
+    /* Quick Station Index */
+    .station-index-bar {
+      border-top: var(--rule);
+      padding-top: var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .station-index-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .station-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .station-chip {
+      border: 1px solid var(--outline-variant);
+      background: var(--background);
+      color: var(--on-surface);
+      border-radius: var(--rounded-full);
+      height: 28px;
+      padding: 0 var(--space-md);
+      font-size: 0.75rem;
+      font-family: var(--font-body);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .station-chip:hover {
+      background: var(--surface-container-high);
+      border-color: var(--outline);
+    }
+    .station-chip.is-active {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* Status Strip */
+    .status-strip {
+      background: var(--surface-container);
+      border-left: 3px solid var(--positive);
+      padding: var(--space-sm) var(--space-md);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      font-size: 0.875rem;
+    }
+    .status-strip.is-warning { border-left-color: var(--warning); }
+    .status-strip.is-error { border-left-color: var(--error); }
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+    }
+    .status-pill {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-radius: var(--rounded-full);
+      padding: 2px var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    /* Active Station Overview + KPI Grid */
+    .station-overview {
+      display: grid;
+      gap: var(--space-md);
+    }
+    .station-banner {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: var(--space-md);
+      background: var(--surface-container);
+      padding: var(--space-lg);
+      border-bottom: var(--rule);
+    }
+    .station-identity {
+      display: flex;
+      gap: var(--space-md);
+      align-items: flex-start;
+    }
+    .wmo-badge-box {
+      background: var(--background);
+      border-bottom: var(--indicator);
+      padding: var(--space-sm) var(--space-md);
+      min-width: 96px;
+      text-align: center;
+    }
+    .wmo-emoji {
+      font-size: 2rem;
+      line-height: 1.2;
+      display: block;
+    }
+    .wmo-code-tag {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      margin-top: var(--space-xs);
+      display: block;
+    }
+    .station-name {
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 600;
+      margin: 0 0 var(--space-xs) 0;
+      line-height: 1.2;
+    }
+    .station-address {
+      margin: 0;
+      color: var(--on-surface-variant);
+      font-size: 0.875rem;
+    }
+
+    .station-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+      background: var(--surface-container-high);
+      padding: var(--space-md);
+    }
+    .meta-cell-val {
+      font-family: var(--font-label);
+      font-size: 0.875rem;
+      color: var(--on-surface);
+      font-weight: 500;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .kpi-tile {
+      background: var(--surface-container);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-xs);
+    }
+    .kpi-tile.is-primary {
+      border-bottom: var(--indicator);
+    }
+    .kpi-value {
+      font-family: var(--font-label);
+      font-size: 2rem;
+      font-weight: 300;
+      line-height: 1.15;
+      color: var(--on-surface);
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub {
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Section Headings */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-sm);
+      border-bottom: var(--rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .section-title {
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 600;
+      margin: 0;
+      line-height: 1.25;
+    }
+    .section-desc {
+      margin: 0;
+      color: var(--on-surface-variant);
+      font-size: 0.875rem;
+    }
+
+    /* Map + Pressure Asymmetric Split */
+    .spatial-analytics-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .panel-layer {
+      background: var(--surface-container);
+      padding: var(--space-md);
+    }
+
+    .map-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-sm);
+    }
+    .map-zoom-controls {
+      display: inline-flex;
+      gap: var(--space-xs);
+    }
+    .map-zoom-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border: 1px solid var(--outline);
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: 1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .map-zoom-btn:hover { background: var(--surface-container-high); }
+
+    #station-map {
+      width: 100%;
+      height: 430px;
+      min-height: 430px;
+      background: var(--map-ocean);
+      border: var(--rule);
+    }
+    .leaflet-container {
+      background: var(--map-ocean);
+      font-family: var(--font-body);
+    }
+    .map-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-top: var(--space-sm);
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 310px;
+      min-height: 310px;
+      background: var(--background);
+      padding: var(--space-sm);
+      border: var(--rule);
+    }
+    .chart-legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+      margin-bottom: var(--space-sm);
+      font-size: 0.75rem;
+      font-family: var(--font-label);
+      color: var(--on-surface-variant);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      display: inline-block;
+    }
+    .swatch-msl { background: var(--data-1); }
+    .swatch-sfc { background: var(--data-2); }
+
+    .pressure-stats-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+    }
+    .mini-stat {
+      background: var(--surface-container-high);
+      padding: var(--space-sm) var(--space-md);
+    }
+
+    /* 7-Day Forecast */
+    .forecast-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .forecast-card {
+      background: var(--surface-container);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+      border-top: 2px solid transparent;
+    }
+    .forecast-card.is-today {
+      border-top-color: var(--primary);
+      background: var(--surface-container-high);
+    }
+    .forecast-day {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--on-surface);
+    }
+    .forecast-date {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+    }
+    .forecast-icon {
+      font-size: 1.5rem;
+      line-height: 1.2;
+      margin: var(--space-xs) 0;
+    }
+    .forecast-temps {
+      font-family: var(--font-label);
+      font-size: 0.9375rem;
+      font-weight: 500;
+    }
+    .forecast-precip-bar {
+      height: 4px;
+      background: var(--outline-variant);
+      width: 100%;
+      margin-top: var(--space-xs);
+    }
+    .forecast-precip-fill {
+      height: 100%;
+      background: var(--primary);
+    }
+    .forecast-precip-text {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Bottom Asymmetric Row: Telemetry Log (Left) + Reverse Geo & Second Search Panel (Right) */
+    .lower-workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .tab-bar {
+      display: flex;
+      gap: var(--space-xs);
+      border-bottom: var(--rule);
+      margin-bottom: var(--space-md);
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--on-surface-variant);
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+    }
+    .tab-btn:hover {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+    }
+    .tab-btn.is-active {
+      color: var(--on-surface);
+      font-weight: 600;
+      border-bottom-color: var(--primary);
+    }
+
+    .endpoint-bar {
+      background: var(--background);
+      border: var(--rule);
+      padding: var(--space-sm) var(--space-md);
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+      overflow-x: auto;
+      white-space: nowrap;
+      margin-bottom: var(--space-sm);
+    }
+
+    .log-output {
+      background: var(--background);
+      border: var(--rule);
+      padding: var(--space-md);
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      line-height: 1.5;
+      color: var(--on-surface);
+      margin: 0;
+      max-height: 360px;
+      overflow: auto;
+      white-space: pre;
+    }
+    .activity-log {
+      margin-top: var(--space-md);
+      background: var(--background);
+      border: var(--rule);
+      padding: var(--space-sm) var(--space-md);
+      max-height: 140px;
+      overflow-y: auto;
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+    }
+    .activity-entry {
+      padding: var(--space-xs) 0;
+      border-top: var(--rule);
+      color: var(--on-surface-variant);
+    }
+    .activity-entry:first-child { border-top: 0; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--background);
+      border: var(--rule);
+    }
+    .carbon-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    .carbon-table th {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      text-align: left;
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--rule);
+    }
+    .carbon-table td {
+      padding: var(--space-sm) var(--space-md);
+      border-top: var(--rule);
+      vertical-align: top;
+    }
+    .carbon-table tbody tr:nth-child(even) {
+      background: var(--surface-container-low);
+    }
+    .carbon-table tbody tr.is-active-row {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-weight: 600;
+    }
+
+    .bottom-search-panel {
+      margin-top: var(--space-md);
+      background: var(--surface-container-high);
+      padding: var(--space-md);
+      border-left: 3px solid var(--primary);
+    }
+
+    /* WMO Decoder Filters */
+    .wmo-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+      gap: var(--space-md);
+      align-items: end;
+      margin-bottom: var(--space-md);
+      background: var(--surface-container);
+      padding: var(--space-md);
+    }
+    .wmo-controls .carbon-input,
+    .wmo-controls .carbon-select {
+      background: var(--background);
+    }
+
+    .site-footer {
+      border-top: var(--rule);
+      padding-top: var(--space-md);
+      color: var(--on-surface-variant);
+      font-size: 0.8125rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 1080px) {
+      .control-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .spatial-analytics-grid,
+      .lower-workspace-grid {
+        grid-template-columns: 1fr;
+      }
+      .forecast-grid {
+        grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-sm);
+        gap: var(--space-md);
+      }
+      .station-header,
+      .station-banner,
+      .control-grid,
+      .wmo-controls {
+        grid-template-columns: 1fr;
+      }
+      .station-meta-grid,
+      .pressure-stats-strip {
+        grid-template-columns: 1fr;
+      }
+      .input-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-grid">
+
+    <!-- Header with Top-Right City Search -->
+    <header class="station-header">
+      <div>
+        <span class="mono-label">Open-Meteo Weather Station mX52 &middot; Reference Telemetry Console V2.6</span>
+        <h1 class="station-title">Open-Meteo <strong>Weather Station mX52</strong></h1>
+        <p class="station-subtitle">WMO surface telemetry, barometric sea-level pressure diagnostics, 7-day forecast analytics, and Nominatim-structured reverse geocoding across 35 global stations or custom coordinates.</p>
+      </div>
+
+      <div class="header-search-box">
+        <label class="field-label" for="header-city-search">Direct City Name Search (Nominatim Forward Lookup)</label>
+        <div class="input-row">
+          <div class="field-wrap">
+            <input id="header-city-search" class="carbon-input" type="text" placeholder="e.g. Bern, Tokyo, Reykjavik, Iqaluit…" onkeydown="if(event.key==='Enter'){searchCityFromHeader();}">
+          </div>
+          <button type="button" class="btn btn-primary" onclick="searchCityFromHeader()">
+            <i data-lucide="search" aria-hidden="true"></i>
+            <span>Search City</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Station Control Deck -->
+    <section aria-label="Station telemetry controls" class="control-deck">
+      <div class="control-grid">
+        <div>
+          <label class="field-label" for="station-select">Station Preset (35 Global Cities)</label>
+          <select id="station-select" class="carbon-select" onchange="selectPresetStation(this.value)"></select>
+        </div>
+
+        <div>
+          <label class="field-label" for="input-lat">Latitude (°)</label>
+          <input id="input-lat" class="carbon-input mono-value" type="number" step="0.0001" min="-90" max="90" value="46.9481" oninput="handleCoordinateInput()">
+        </div>
+
+        <div>
+          <label class="field-label" for="input-lon">Longitude (°)</label>
+          <input id="input-lon" class="carbon-input mono-value" type="number" step="0.0001" min="-180" max="180" value="7.4474" oninput="handleCoordinateInput()">
+        </div>
+
+        <div>
+          <span class="field-label">Temp Unit</span>
+          <div class="unit-toggle" role="group" aria-label="Temperature unit">
+            <button type="button" id="btn-unit-c" class="unit-btn is-active" onclick="setTempUnit('C')">°C</button>
+            <button type="button" id="btn-unit-f" class="unit-btn" onclick="setTempUnit('F')">°F</button>
+          </div>
+        </div>
+
+        <div class="action-cluster">
+          <button type="button" class="btn btn-primary" onclick="fetchWeatherForInputs()">
+            <i data-lucide="refresh-cw" aria-hidden="true"></i>
+            <span>Fetch Weather Data</span>
+          </button>
+          <button type="button" class="btn btn-ghost" onclick="clearDiagnosticLog()">Clear Log</button>
+          <button type="button" class="btn btn-secondary" onclick="saveDiagnosticReport()">
+            <i data-lucide="download" aria-hidden="true"></i>
+            <span>Save Report</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Station Index -->
+      <div class="station-index-bar">
+        <div class="station-index-head">
+          <span class="mono-label">Quick Station Index</span>
+          <span class="mono-label" id="station-count-label">35 global stations loaded</span>
+        </div>
+        <div id="station-chips" class="station-chips" role="list"></div>
+      </div>
+    </section>
+
+    <!-- Live Sync Status Strip -->
+    <div id="status-strip" class="status-strip" role="status" aria-live="polite">
+      <div class="status-left">
+        <i data-lucide="activity" aria-hidden="true"></i>
+        <span id="status-message">Telemetry synced: 46.9481° N, 7.4474° E — pressure_msl &amp; surface_pressure verified.</span>
+      </div>
+      <div class="status-left">
+        <span class="status-pill" id="status-mode-pill">Open-Meteo mX52 Engine</span>
+        <span class="mono-label" id="status-latency">10 ms</span>
+      </div>
+    </div>
+
+    <!-- Active Station Hero & 4 KPI Cards -->
+    <section aria-label="Current surface telemetry" class="station-overview">
+      <div class="station-banner">
+        <div class="station-identity">
+          <div class="wmo-badge-box">
+            <span class="wmo-emoji" id="hero-wmo-emoji">🌦️</span>
+            <span class="wmo-code-tag" id="hero-wmo-code">WMO CODE 61</span>
+          </div>
+          <div>
+            <h2 class="station-name" id="hero-station-name">Bern, Switzerland</h2>
+            <p class="station-address" id="hero-station-address">48, Kramgasse, Old City, Grünes Quartier, Stadtteil I, Bern, Bern-Mittelland administrative district, Bernese Mittelland administrative region, Bern, 3011, Switzerland</p>
+          </div>
+        </div>
+
+        <div class="station-meta-grid">
+          <div>
+            <span class="mono-label">Coordinates</span>
+            <span class="meta-cell-val" id="meta-coords">46.9481° N, 7.4474° E</span>
+          </div>
+          <div>
+            <span class="mono-label">Elevation</span>
+            <span class="meta-cell-val" id="meta-elevation">548 m a.s.l.</span>
+          </div>
+          <div>
+            <span class="mono-label">Local Timezone</span>
+            <span class="meta-cell-val" id="meta-timezone">Europe/Zurich (GMT+1)</span>
+          </div>
+          <div>
+            <span class="mono-label">Observation Time</span>
+            <span class="meta-cell-val" id="meta-obs-time">2026-12-19 12:30</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <article class="kpi-tile is-primary">
+          <span class="mono-label" id="kpi-temp-range">Temperature (2m) &middot; Today 6.7° / 0.4°</span>
+          <div class="kpi-value" id="kpi-temp-val">5.8 °C</div>
+          <div class="kpi-sub" id="kpi-temp-cond">Condition: Slight Rain 🌦️</div>
+        </article>
+
+        <article class="kpi-tile">
+          <span class="mono-label">Wind Speed &amp; Direction (10m)</span>
+          <div class="kpi-value" id="kpi-wind-val">2.5 km/h</div>
+          <div class="kpi-sub" id="kpi-wind-bearing">Bearing: 98° (E)</div>
+        </article>
+
+        <article class="kpi-tile">
+          <span class="mono-label">Relative Humidity (2m)</span>
+          <div class="kpi-value" id="kpi-humidity-val">88 %</div>
+          <div class="kpi-sub" id="kpi-humidity-desc">Moisture saturation: High moisture saturation</div>
+        </article>
+
+        <article class="kpi-tile">
+          <span class="mono-label">Surface Pressure &amp; MSL</span>
+          <div class="kpi-value" id="kpi-pressure-val">935.6 hPa</div>
+          <div class="kpi-sub" id="kpi-pressure-msl">MSL: 1000.1 hPa | Δ Sea-level: -64.5 hPa</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Global Station Map & 24-Hour Pressure Curves -->
+    <section aria-label="Spatial map and barometric pressure analysis" class="spatial-analytics-grid">
+      <div class="panel-layer">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Global Station Map</h2>
+            <p class="section-desc">Click any of the 35 station markers or click any landmass or ocean coordinate to query weather.</p>
+          </div>
+          <span class="mono-label" id="map-coord-readout">46.9481, 7.4474</span>
+        </div>
+
+        <div class="map-toolbar">
+          <span class="mono-label" id="map-active-marker">Active Marker: Bern (46.9481, 7.4474)</span>
+          <div class="map-zoom-controls">
+            <button type="button" class="map-zoom-btn" aria-label="Zoom in" onclick="zoomMap(1)">+</button>
+            <button type="button" class="map-zoom-btn" aria-label="Zoom out" onclick="zoomMap(-1)">−</button>
+            <button type="button" class="btn btn-ghost btn-compact" onclick="resetMapView()">World View</button>
+          </div>
+        </div>
+
+        <div id="station-map" role="region" aria-label="Natural Earth 50m vector global station map"></div>
+
+        <div class="map-footer">
+          <span>Boundaries: Natural Earth 50m Vector Basemap (public domain)</span>
+          <span id="map-hover-country">Click map to inspect coordinate</span>
+        </div>
+      </div>
+
+      <div class="panel-layer">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">24-Hour Surface vs. Sea-Level Pressure</h2>
+            <p class="section-desc">Hourly surface_pressure and pressure_msl curves showing elevation offset and barometric trend.</p>
+          </div>
+          <span class="status-pill" id="pressure-trend-pill">24h Trend: -6.2 hPa</span>
+        </div>
+
+        <div class="chart-legend-row">
+          <span class="legend-item"><span class="legend-swatch swatch-msl"></span> Sea-Level Pressure (pressure_msl, hPa)</span>
+          <span class="legend-item"><span class="legend-swatch swatch-sfc"></span> Surface Pressure (surface_pressure, hPa)</span>
+        </div>
+
+        <div id="pressure-chart-wrap" class="chart-wrap">
+          <canvas id="pressure-chart" aria-label="24-hour surface pressure versus sea-level pressure chart"></canvas>
+        </div>
+
+        <div class="pressure-stats-strip">
+          <div class="mini-stat">
+            <span class="mono-label">Mean MSL</span>
+            <span class="meta-cell-val" id="stat-mean-msl">1003.2 hPa</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mono-label">Mean Surface</span>
+            <span class="meta-cell-val" id="stat-mean-sfc">938.7 hPa</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mono-label">Altitude Offset</span>
+            <span class="meta-cell-val" id="stat-alt-offset">-64.5 hPa</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7-Day Weather Forecast -->
+    <section aria-label="7-day weather forecast">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">7-Day Weather Forecast</h2>
+          <p class="section-desc">Daily maximum and minimum 2m temperature, WMO weather code, and precipitation probability.</p>
+        </div>
+        <span class="mono-label" id="forecast-date-span">2026-12-19 to 2026-12-25</span>
+      </div>
+      <div id="forecast-grid" class="forecast-grid"></div>
+    </section>
+
+    <!-- Telemetry & Raw API Log + Reverse Geocoding & Bottom-Right City Search -->
+    <section aria-label="Telemetry logs and reverse geocoding" class="lower-workspace-grid">
+      <div class="panel-layer">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Telemetry &amp; Raw API Log</h2>
+            <p class="section-desc">Open-Meteo REST query specification, formatted diagnostic report, and structured JSON payloads.</p>
+          </div>
+        </div>
+
+        <div class="tab-bar" role="tablist" aria-label="Telemetry output format">
+          <button type="button" id="tab-report" class="tab-btn is-active" role="tab" aria-selected="true" onclick="setLogTab('report')">Formatted Report</button>
+          <button type="button" id="tab-meteo" class="tab-btn" role="tab" aria-selected="false" onclick="setLogTab('meteo')">Open-Meteo JSON</button>
+          <button type="button" id="tab-nominatim" class="tab-btn" role="tab" aria-selected="false" onclick="setLogTab('nominatim')">Nominatim JSON</button>
+        </div>
+
+        <div id="api-endpoint-bar" class="endpoint-bar"></div>
+        <pre id="telemetry-log-output" class="log-output"></pre>
+
+        <div style="margin-top: var(--space-md);">
+          <span class="mono-label">Station Event Stream</span>
+          <div id="activity-log" class="activity-log"></div>
+        </div>
+      </div>
+
+      <div class="panel-layer">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Reverse Geocoding Breakdown</h2>
+            <p class="section-desc">Structured place resolution modeled on Nominatim OpenStreetMap schema.</p>
+          </div>
+          <span class="status-pill" id="geo-status-pill">Resolved</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="carbon-table">
+            <tbody id="reverse-geo-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Second City Search Field (Bottom-Right Panel) -->
+        <div class="bottom-search-panel">
+          <label class="field-label" for="panel-city-search">City Search (Nominatim Query — Bottom Panel)</label>
+          <div class="input-row">
+            <div class="field-wrap">
+              <input id="panel-city-search" class="carbon-input" type="text" placeholder="Search any global city (e.g. Oslo, Almaty, Whitehorse)…" onkeydown="if(event.key==='Enter'){searchCityFromPanel();}">
+            </div>
+            <button type="button" class="btn btn-primary" onclick="searchCityFromPanel()">
+              <i data-lucide="compass" aria-hidden="true"></i>
+              <span>Resolve &amp; Fetch</span>
+            </button>
+          </div>
+          <p id="search-feedback" class="section-desc" style="margin-top: var(--space-xs);">Both city search fields synchronize automatically and query the station telemetry engine.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- WMO Weather Code Decoder -->
+    <section aria-label="WMO weather code decoder">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">WMO Weather Code Decoder</h2>
+          <p class="section-desc">Standard World Meteorological Organization codes with emoji indicators and maXbox Object Pascal UTF-16 hex literals.</p>
+        </div>
+        <span class="status-pill" id="wmo-active-pill">Active Code: 61 (Slight Rain)</span>
+      </div>
+
+      <div class="wmo-controls">
+        <div>
+          <label class="field-label" for="wmo-filter-input">Filter WMO Codes or Conditions</label>
+          <input id="wmo-filter-input" class="carbon-input" type="text" placeholder="Filter by code (e.g. 61), condition, or hex literal…" oninput="renderWmoTable()">
+        </div>
+
+        <div>
+          <label class="field-label" for="wmo-category-select">Category</label>
+          <select id="wmo-category-select" class="carbon-select" onchange="renderWmoTable()">
+            <option value="all">All Categories</option>
+            <option value="clear">Clear &amp; Cloudy (0–3)</option>
+            <option value="fog">Fog &amp; Mist (45–48)</option>
+            <option value="rain">Drizzle &amp; Rain (51–67, 80–82)</option>
+            <option value="snow">Snow &amp; Ice (71–77, 85–86)</option>
+            <option value="storm">Thunderstorms (95–99)</option>
+          </select>
+        </div>
+
+        <button type="button" class="btn btn-ghost" onclick="resetWmoFilter()">Reset Filter</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="carbon-table">
+          <thead>
+            <tr>
+              <th>WMO Code</th>
+              <th>Symbol</th>
+              <th>Meteorological Condition</th>
+              <th>Category</th>
+              <th>Pascal UTF-16 Hex Literal</th>
+            </tr>
+          </thead>
+          <tbody id="wmo-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <span>Sources: Open-Meteo Forecast REST API specification (open-meteo.com), Nominatim OpenStreetMap geocoding schema (nominatim.openstreetmap.org), Natural Earth 50m Vector Boundaries (public domain).</span>
+      <span>Open-Meteo Weather Station mX52 &middot; Self-Contained Telemetry Reference</span>
+    </footer>
+  </div>
+
+  <api-shim></api-shim>
+
+  <script>
+    // =========================================================================
+    // 1. WMO WEATHER CODE DEFINITIONS (28 CODES + PASCAL UTF-16 HEX LITERALS)
+    // =========================================================================
+    const WMO_CODES = [
+      { code: 0,  emoji: `☀️`,  desc: `Clear Sky`, category: `clear`, pascal: `#$2600#$FE0F` },
+      { code: 1,  emoji: `🌤️`, desc: `Mainly Clear`, category: `clear`, pascal: `#$D83C#$DF24#$FE0F` },
+      { code: 2,  emoji: `⛅`,  desc: `Partly Cloudy`, category: `clear`, pascal: `#$26C5` },
+      { code: 3,  emoji: `☁️`,  desc: `Overcast`, category: `clear`, pascal: `#$2601#$FE0F` },
+      { code: 45, emoji: `🌫️`, desc: `Fog`, category: `fog`, pascal: `#$D83C#$DF2B#$FE0F` },
+      { code: 48, emoji: `🌫️`, desc: `Depositing Rime Fog`, category: `fog`, pascal: `#$D83C#$DF2B#$FE0F` },
+      { code: 51, emoji: `🌧️`, desc: `Drizzle: Light`, category: `rain`, pascal: `#$D83C#$DF27#$FE0F` },
+      { code: 53, emoji: `🌧️`, desc: `Drizzle: Moderate`, category: `rain`, pascal: `#$D83C#$DF27#$FE0F` },
+      { code: 55, emoji: `🌧️`, desc: `Drizzle: Dense`, category: `rain`, pascal: `#$D83C#$DF27#$FE0F` },
+      { code: 56, emoji: `🌧️❄️`, desc: `Freezing Drizzle: Light`, category: `rain`, pascal: `#$D83C#$DF27#$FE0F#$2744#$FE0F` },
+      { code: 57, emoji: `🌧️❄️`, desc: `Freezing Drizzle: Dense`, category: `rain`, pascal: `#$D83C#$DF27#$FE0F#$2744#$FE0F` },
+      { code: 61, emoji: `🌦️`, desc: `Slight Rain`, category: `rain`, pascal: `#$D83C#$DF26#$FE0F` },
+      { code: 63, emoji: `🌧️`, desc: `Moderate Rain`, category: `rain`, pascal: `#$D83C#$DF27#$FE0F` },
+      { code: 65, emoji: `🌧️🌧️`, desc: `Heavy Rain`, category: `rain`, pascal: `#$D83C#$DF27#$FE0F#$D83C#$DF27#$FE0F` },
+      { code: 66, emoji: `🌧️❄️`, desc: `Freezing Rain: Light`, category: `rain`, pascal: `#$D83C#$DF27#$FE0F#$2744#$FE0F` },
+      { code: 67, emoji: `🌧️❄️`, desc: `Freezing Rain: Heavy`, category: `rain`, pascal: `#$D83C#$DF27#$FE0F#$2744#$FE0F` },
+      { code: 71, emoji: `🌨️`, desc: `Slight Snow Fall`, category: `snow`, pascal: `#$D83C#$DF28#$FE0F` },
+      { code: 73, emoji: `❄️`,  desc: `Moderate Snow Fall`, category: `snow`, pascal: `#$2744#$FE0F` },
+      { code: 75, emoji: `❄️❄️`, desc: `Heavy Snow Fall`, category: `snow`, pascal: `#$2744#$FE0F#$2744#$FE0F` },
+      { code: 77, emoji: `❄️`,  desc: `Snow Grains`, category: `snow`, pascal: `#$2744#$FE0F` },
+      { code: 80, emoji: `🌦️`, desc: `Slight Rain Showers`, category: `rain`, pascal: `#$D83C#$DF26#$FE0F` },
+      { code: 81, emoji: `🌧️`, desc: `Moderate Rain Showers`, category: `rain`, pascal: `#$D83C#$DF27#$FE0F` },
+      { code: 82, emoji: `🌧️🌧️`, desc: `Violent Rain Showers`, category: `rain`, pascal: `#$D83C#$DF27#$FE0F#$D83C#$DF27#$FE0F` },
+      { code: 85, emoji: `🌨️`, desc: `Slight Snow Showers`, category: `snow`, pascal: `#$D83C#$DF28#$FE0F` },
+      { code: 86, emoji: `❄️❄️`, desc: `Heavy Snow Showers`, category: `snow`, pascal: `#$2744#$FE0F#$2744#$FE0F` },
+      { code: 95, emoji: `🌩️`, desc: `Thunderstorm`, category: `storm`, pascal: `#$D83C#$DF29#$FE0F` },
+      { code: 96, emoji: `🌩️🧊`, desc: `Thunderstorm with Slight Hail`, category: `storm`, pascal: `#$D83C#$DF29#$FE0F#$D83E#$DDCA` },
+      { code: 99, emoji: `🌩️🧊`, desc: `Thunderstorm with Heavy Hail`, category: `storm`, pascal: `#$D83C#$DF29#$FE0F#$D83E#$DDCA` }
+    ];
+
+    function getWmoInfo(code) {
+      return WMO_CODES.find(w => w.code === Number(code)) || WMO_CODES[3];
+    }
+
+    // =========================================================================
+    // 2. 35 GLOBAL STATION PRESETS (EXACT COORDINATES FROM REQUEST)
+    // =========================================================================
+    const PRESET_STATIONS = [
+      {
+        id: `bern`, label: `Bern (Switzerland)`, shortName: `Bern`, country: `Switzerland`, cc: `CH`,
+        region: `Bern-Mittelland administrative district`, state: `Bern`,
+        address: `48, Kramgasse, Old City, Grünes Quartier, Stadtteil I, Bern, Bern-Mittelland administrative district, Bernese Mittelland administrative region, Bern, 3011, Switzerland`,
+        lat: 46.9481, lon: 7.4474, elevation: 548, tz: `Europe/Zurich`, gmt: `GMT+1`, utcOffsetHours: 1,
+        tempC: 5.8, humidity: 88, windSpeed: 2.5, windDir: 98, wmoCode: 61, msl: 1000.1, surface: 935.6, trend24h: -6.2,
+        daily: [
+          [61, 6.7, 0.4, 98], [61, 7.3, 2.2, 95], [61, 5.4, -1.2, 65],
+          [71, 2.8, -0.4, 83], [45, 4.4, -1.5, 13], [45, 3.8, -1.5, 7], [45, 2.4, -0.5, 5]
+        ]
+      },
+      {
+        id: `zurich`, label: `Zurich (Switzerland)`, shortName: `Zurich`, country: `Switzerland`, cc: `CH`,
+        region: `District Zurich`, state: `Zurich`,
+        address: `Bahnhofstrasse 14, Lindenhof, Kreis 1, Zurich, District Zurich, Zurich, 8001, Switzerland`,
+        lat: 47.3769, lon: 8.5417, elevation: 408, tz: `Europe/Zurich`, gmt: `GMT+1`, utcOffsetHours: 1,
+        tempC: 4.9, humidity: 86, windSpeed: 6.4, windDir: 245, wmoCode: 61, msl: 1001.4, trend24h: -5.4,
+        daily: [
+          [61, 6.1, 1.2, 92], [61, 6.8, 2.0, 88], [3, 5.0, -0.4, 35],
+          [71, 2.6, -1.0, 74], [45, 4.1, -1.2, 18], [2, 4.5, -0.8, 10], [45, 3.1, -1.1, 12]
+        ]
+      },
+      {
+        id: `berlin`, label: `Berlin (Germany)`, shortName: `Berlin`, country: `Germany`, cc: `DE`,
+        region: `Mitte`, state: `Berlin`,
+        address: `Unter den Linden 26, Dorotheenstadt, Mitte, Berlin, 10117, Germany`,
+        lat: 52.5200, lon: 13.4050, elevation: 34, tz: `Europe/Berlin`, gmt: `GMT+1`, utcOffsetHours: 1,
+        tempC: 3.4, humidity: 84, windSpeed: 14.8, windDir: 262, wmoCode: 3, msl: 1004.8, trend24h: -3.1,
+        daily: [
+          [3, 4.2, 1.1, 28], [51, 5.1, 2.0, 64], [2, 3.8, -0.6, 20],
+          [3, 2.9, -1.2, 31], [71, 1.8, -2.0, 68], [2, 2.5, -2.4, 12], [1, 3.0, -1.8, 8]
+        ]
+      },
+      {
+        id: `london`, label: `London (United Kingdom)`, shortName: `London`, country: `United Kingdom`, cc: `GB`,
+        region: `Greater London`, state: `England`,
+        address: `Whitehall, Westminster, London, Greater London, England, SW1A 2ET, United Kingdom`,
+        lat: 51.5074, lon: -0.1278, elevation: 11, tz: `Europe/London`, gmt: `GMT+0`, utcOffsetHours: 0,
+        tempC: 7.6, humidity: 82, windSpeed: 18.4, windDir: 235, wmoCode: 53, msl: 998.6, trend24h: -4.8,
+        daily: [
+          [53, 8.9, 5.1, 84], [80, 9.4, 4.8, 76], [2, 8.1, 3.6, 22],
+          [61, 7.8, 4.2, 79], [3, 6.9, 2.9, 30], [1, 7.4, 2.5, 14], [51, 8.0, 4.0, 62]
+        ]
+      },
+      {
+        id: `tokyo`, label: `Tokyo (Japan)`, shortName: `Tokyo`, country: `Japan`, cc: `JP`,
+        region: `Chiyoda`, state: `Tokyo`,
+        address: `1-1, Marunouchi, Chiyoda, Tokyo, 100-0005, Japan`,
+        lat: 35.6762, lon: 139.6503, elevation: 40, tz: `Asia/Tokyo`, gmt: `GMT+9`, utcOffsetHours: 9,
+        tempC: 9.2, humidity: 54, windSpeed: 11.2, windDir: 328, wmoCode: 1, msl: 1021.3, trend24h: 2.4,
+        daily: [
+          [1, 11.8, 3.9, 10], [0, 12.6, 4.2, 5], [2, 11.1, 4.8, 18],
+          [61, 9.4, 5.1, 72], [1, 12.2, 3.5, 8], [0, 13.0, 3.8, 4], [2, 11.5, 4.1, 15]
+        ]
+      },
+      {
+        id: `new_york`, label: `New York (United States)`, shortName: `New York`, country: `United States`, cc: `US`,
+        region: `New York County`, state: `New York`,
+        address: `City Hall Park, Lower Manhattan, Manhattan, New York, NY 10007, United States`,
+        lat: 40.7128, lon: -74.0060, elevation: 10, tz: `America/New_York`, gmt: `GMT-5`, utcOffsetHours: -5,
+        tempC: 2.1, humidity: 61, windSpeed: 19.6, windDir: 305, wmoCode: 2, msl: 1018.4, trend24h: 3.9,
+        daily: [
+          [2, 4.5, -1.8, 15], [0, 3.8, -2.6, 5], [3, 5.2, -0.5, 32],
+          [61, 6.9, 1.4, 81], [2, 4.1, -1.9, 20], [1, 3.4, -2.8, 10], [0, 4.8, -1.5, 6]
+        ]
+      },
+      {
+        id: `paris`, label: `Paris (France)`, shortName: `Paris`, country: `France`, cc: `FR`,
+        region: `Paris`, state: `Île-de-France`,
+        address: `Parvis Notre-Dame, Quartier Notre-Dame, 4th Arrondissement, Paris, Île-de-France, 75004, France`,
+        lat: 48.8566, lon: 2.3522, elevation: 35, tz: `Europe/Paris`, gmt: `GMT+1`, utcOffsetHours: 1,
+        tempC: 6.9, humidity: 85, windSpeed: 13.1, windDir: 240, wmoCode: 61, msl: 999.7, trend24h: -5.1,
+        daily: [
+          [61, 8.2, 4.1, 89], [80, 8.8, 3.9, 74], [3, 7.2, 2.1, 34],
+          [61, 6.5, 2.8, 78], [45, 5.9, 1.4, 21], [2, 6.8, 1.9, 15], [3, 7.0, 2.5, 28]
+        ]
+      },
+      {
+        id: `geneva`, label: `Geneva (Switzerland)`, shortName: `Geneva`, country: `Switzerland`, cc: `CH`,
+        region: `Geneva`, state: `Geneva`,
+        address: `Rue du Rhône 42, Cité-Centre, Geneva, 1204, Switzerland`,
+        lat: 46.2044, lon: 6.1432, elevation: 375, tz: `Europe/Zurich`, gmt: `GMT+1`, utcOffsetHours: 1,
+        tempC: 6.4, humidity: 83, windSpeed: 8.7, windDir: 215, wmoCode: 61, msl: 1000.6, trend24h: -5.9,
+        daily: [
+          [61, 7.5, 2.1, 94], [61, 8.1, 2.9, 86], [3, 6.3, 0.2, 42],
+          [61, 4.9, 0.8, 75], [45, 5.6, -0.3, 16], [2, 6.0, -0.5, 11], [45, 4.8, 0.1, 14]
+        ]
+      },
+      {
+        id: `rome`, label: `Rome (Italy)`, shortName: `Rome`, country: `Italy`, cc: `IT`,
+        region: `Roma Capitale`, state: `Lazio`,
+        address: `Piazza Venezia, Rione II Trevi, Municipio Roma I, Rome, Lazio, 00187, Italy`,
+        lat: 41.9028, lon: 12.4964, elevation: 21, tz: `Europe/Rome`, gmt: `GMT+1`, utcOffsetHours: 1,
+        tempC: 12.8, humidity: 71, windSpeed: 9.8, windDir: 165, wmoCode: 2, msl: 1011.9, trend24h: -1.8,
+        daily: [
+          [2, 14.5, 7.8, 22], [61, 13.8, 8.4, 78], [80, 13.1, 7.2, 64],
+          [1, 14.2, 6.1, 12], [0, 15.0, 5.9, 5], [1, 14.6, 6.4, 10], [2, 13.9, 7.0, 24]
+        ]
+      },
+      {
+        id: `kiruna`, label: `Kiruna (Sweden)`, shortName: `Kiruna`, country: `Sweden`, cc: `SE`,
+        region: `Norrbotten County`, state: `Norrbotten`,
+        address: `Stadshustorget 1, Centrum, Kiruna, Kiruna Municipality, Norrbotten County, 981 31, Sweden`,
+        lat: 67.8558, lon: 20.2253, elevation: 500, tz: `Europe/Stockholm`, gmt: `GMT+1`, utcOffsetHours: 1,
+        tempC: -14.2, humidity: 81, windSpeed: 11.5, windDir: 190, wmoCode: 71, msl: 1006.2, trend24h: -2.9,
+        daily: [
+          [71, -11.8, -17.4, 78], [73, -10.5, -15.8, 85], [3, -13.2, -19.1, 30],
+          [2, -15.6, -21.4, 15], [71, -12.4, -18.0, 68], [3, -14.0, -20.2, 25], [1, -16.5, -22.8, 12]
+        ]
+      },
+      {
+        id: `singapore`, label: `Singapore (Singapore)`, shortName: `Singapore`, country: `Singapore`, cc: `SG`,
+        region: `Central Region`, state: `Singapore`,
+        address: `10, Marina Boulevard, Downtown Core, Central Region, 018983, Singapore`,
+        lat: 1.3521, lon: 103.8198, elevation: 15, tz: `Asia/Singapore`, gmt: `GMT+8`, utcOffsetHours: 8,
+        tempC: 28.4, humidity: 79, windSpeed: 12.6, windDir: 25, wmoCode: 95, msl: 1009.8, trend24h: -0.9,
+        daily: [
+          [95, 31.2, 25.4, 88], [80, 31.8, 25.6, 76], [95, 30.9, 25.1, 91],
+          [80, 31.5, 25.5, 72], [2, 32.1, 25.8, 40], [80, 31.4, 25.4, 68], [95, 30.7, 25.0, 84]
+        ]
+      },
+      {
+        id: `sydney`, label: `Sydney (Australia)`, shortName: `Sydney`, country: `Australia`, cc: `AU`,
+        region: `City of Sydney`, state: `New South Wales`,
+        address: `George Street, Sydney CBD, New South Wales, 2000, Australia`,
+        lat: -33.8688, lon: 151.2093, elevation: 19, tz: `Australia/Sydney`, gmt: `GMT+11`, utcOffsetHours: 11,
+        tempC: 24.6, humidity: 64, windSpeed: 21.4, windDir: 58, wmoCode: 1, msl: 1015.6, trend24h: 1.7,
+        daily: [
+          [1, 26.8, 19.2, 12], [2, 27.4, 20.1, 20], [80, 24.9, 18.8, 65],
+          [0, 28.2, 19.5, 8], [1, 29.1, 20.4, 10], [2, 26.5, 19.7, 25], [1, 27.0, 19.3, 14]
+        ]
+      },
+      {
+        id: `sao_paulo`, label: `São Paulo (Brazil)`, shortName: `São Paulo`, country: `Brazil`, cc: `BR`,
+        region: `Região Metropolitana de São Paulo`, state: `São Paulo`,
+        address: `Praça da Sé, Sé, São Paulo, Região Imediata de São Paulo, São Paulo, 01001-000, Brazil`,
+        lat: -23.5505, lon: -46.6333, elevation: 760, tz: `America/Sao_Paulo`, gmt: `GMT-3`, utcOffsetHours: -3,
+        tempC: 23.8, humidity: 74, windSpeed: 10.4, windDir: 135, wmoCode: 80, msl: 1013.2, trend24h: -1.4,
+        daily: [
+          [80, 27.4, 18.9, 78], [95, 26.2, 19.2, 86], [80, 25.8, 18.5, 72],
+          [2, 27.9, 18.1, 30], [1, 28.8, 18.6, 18], [80, 26.9, 19.0, 69], [95, 25.4, 18.7, 84]
+        ]
+      },
+      {
+        id: `toronto`, label: `Toronto (Canada)`, shortName: `Toronto`, country: `Canada`, cc: `CA`,
+        region: `Golden Horseshoe`, state: `Ontario`,
+        address: `100, Queen Street West, Old Toronto, Toronto, Ontario, M5H 2N2, Canada`,
+        lat: 43.6532, lon: -79.3832, elevation: 76, tz: `America/Toronto`, gmt: `GMT-5`, utcOffsetHours: -5,
+        tempC: -3.6, humidity: 73, windSpeed: 22.1, windDir: 285, wmoCode: 71, msl: 1016.9, trend24h: 4.2,
+        daily: [
+          [71, -1.8, -6.9, 71], [2, -2.4, -8.1, 22], [1, -0.9, -7.2, 12],
+          [3, 1.4, -4.5, 38], [71, 0.2, -5.8, 66], [2, -1.5, -7.4, 18], [0, -2.0, -8.6, 8]
+        ]
+      },
+      {
+        id: `beijing`, label: `Peking / Beijing (China)`, shortName: `Beijing`, country: `China`, cc: `CN`,
+        region: `Dongcheng District`, state: `Beijing`,
+        address: `East Chang'an Avenue, Donghuamen Subdistrict, Dongcheng District, Beijing, 100006, China`,
+        lat: 39.9042, lon: 116.4074, elevation: 43, tz: `Asia/Shanghai`, gmt: `GMT+8`, utcOffsetHours: 8,
+        tempC: -2.4, humidity: 34, windSpeed: 16.2, windDir: 335, wmoCode: 0, msl: 1029.5, trend24h: 3.1,
+        daily: [
+          [0, 2.8, -7.2, 2], [0, 3.4, -6.8, 3], [1, 4.1, -5.9, 6],
+          [2, 2.5, -6.5, 11], [0, 1.9, -7.8, 2], [0, 3.0, -7.1, 4], [1, 3.7, -6.2, 7]
+        ]
+      },
+      {
+        id: `oslo`, label: `Oslo (Norway)`, shortName: `Oslo`, country: `Norway`, cc: `NO`,
+        region: `Oslo`, state: `Oslo`,
+        address: `Karl Johans gate 22, Sentrum, Oslo, 0159, Norway`,
+        lat: 59.9139, lon: 10.7522, elevation: 23, tz: `Europe/Oslo`, gmt: `GMT+1`, utcOffsetHours: 1,
+        tempC: -4.1, humidity: 85, windSpeed: 8.9, windDir: 30, wmoCode: 71, msl: 1007.3, trend24h: -2.6,
+        daily: [
+          [71, -2.5, -6.8, 76], [3, -1.9, -6.1, 34], [2, -3.2, -8.4, 15],
+          [71, -2.1, -5.9, 68], [45, -1.4, -5.2, 24], [1, -3.8, -8.9, 10], [2, -2.9, -7.5, 16]
+        ]
+      },
+      {
+        id: `san_francisco`, label: `San Francisco (United States)`, shortName: `San Francisco`, country: `United States`, cc: `US`,
+        region: `San Francisco County`, state: `California`,
+        address: `1, Dr Carlton B Goodlett Place, Civic Center, San Francisco, California, 94102, United States`,
+        lat: 37.7749, lon: -122.4194, elevation: 16, tz: `America/Los_Angeles`, gmt: `GMT-8`, utcOffsetHours: -8,
+        tempC: 11.8, humidity: 78, windSpeed: 13.7, windDir: 290, wmoCode: 45, msl: 1019.2, trend24h: 1.2,
+        daily: [
+          [45, 14.2, 8.9, 14], [2, 15.1, 9.2, 18], [61, 13.6, 9.8, 74],
+          [63, 12.9, 9.4, 86], [2, 14.4, 8.5, 22], [1, 15.6, 8.8, 9], [1, 15.8, 9.0, 6]
+        ]
+      },
+      {
+        id: `seoul`, label: `Seoul (South Korea)`, shortName: `Seoul`, country: `South Korea`, cc: `KR`,
+        region: `Jung-gu`, state: `Seoul`,
+        address: `110, Sejong-daero, Taepyeongno 1-ga, Jung-gu, Seoul, 04524, South Korea`,
+        lat: 37.5665, lon: 126.9780, elevation: 38, tz: `Asia/Seoul`, gmt: `GMT+9`, utcOffsetHours: 9,
+        tempC: -0.8, humidity: 48, windSpeed: 12.8, windDir: 310, wmoCode: 1, msl: 1026.1, trend24h: 2.8,
+        daily: [
+          [1, 3.2, -5.4, 8], [0, 4.1, -4.9, 5], [2, 4.8, -3.6, 16],
+          [71, 1.9, -4.2, 62], [0, 2.4, -6.1, 4], [1, 3.6, -5.2, 9], [2, 4.2, -4.0, 14]
+        ]
+      },
+      {
+        id: `osaka`, label: `Osaka (Japan)`, shortName: `Osaka`, country: `Japan`, cc: `JP`,
+        region: `Kita Ward`, state: `Osaka Prefecture`,
+        address: `1-3-20, Nakanoshima, Kita Ward, Osaka, Osaka Prefecture, 530-8201, Japan`,
+        lat: 34.6937, lon: 135.5023, elevation: 20, tz: `Asia/Tokyo`, gmt: `GMT+9`, utcOffsetHours: 9,
+        tempC: 8.6, humidity: 59, windSpeed: 10.1, windDir: 300, wmoCode: 2, msl: 1022.4, trend24h: 2.1,
+        daily: [
+          [2, 11.4, 4.2, 14], [1, 12.1, 4.5, 8], [3, 10.8, 5.0, 24],
+          [61, 9.6, 5.4, 71], [1, 11.9, 3.9, 10], [0, 12.7, 4.1, 5], [2, 11.3, 4.6, 18]
+        ]
+      },
+      {
+        id: `mumbai`, label: `Mumbai (India)`, shortName: `Mumbai`, country: `India`, cc: `IN`,
+        region: `Mumbai City`, state: `Maharashtra`,
+        address: `Mahapalika Marg, Fort, Mumbai, Maharashtra, 400001, India`,
+        lat: 19.0760, lon: 72.8777, elevation: 14, tz: `Asia/Kolkata`, gmt: `GMT+5:30`, utcOffsetHours: 5.5,
+        tempC: 27.9, humidity: 58, windSpeed: 11.4, windDir: 315, wmoCode: 0, msl: 1013.8, trend24h: 0.4,
+        daily: [
+          [0, 31.4, 21.8, 2], [0, 31.8, 22.1, 2], [1, 31.2, 21.9, 4],
+          [0, 32.0, 22.4, 1], [0, 31.7, 22.0, 2], [1, 30.9, 21.5, 5], [0, 31.5, 21.7, 2]
+        ]
+      },
+      {
+        id: `buenos_aires`, label: `Buenos Aires (Argentina)`, shortName: `Buenos Aires`, country: `Argentina`, cc: `AR`,
+        region: `Comuna 1`, state: `Autonomous City of Buenos Aires`,
+        address: `Avenida de Mayo 525, Monserrat, Comuna 1, Buenos Aires, C1084AAA, Argentina`,
+        lat: -34.6037, lon: -58.3816, elevation: 25, tz: `America/Argentina/Buenos_Aires`, gmt: `GMT-3`, utcOffsetHours: -3,
+        tempC: 26.2, humidity: 56, windSpeed: 17.3, windDir: 75, wmoCode: 1, msl: 1014.1, trend24h: -1.1,
+        daily: [
+          [1, 29.4, 19.8, 12], [2, 30.2, 20.5, 18], [95, 26.8, 18.4, 82],
+          [1, 27.5, 17.9, 10], [0, 28.9, 18.8, 5], [1, 29.7, 19.6, 14], [2, 28.4, 19.1, 24]
+        ]
+      },
+      {
+        id: `cairo`, label: `Cairo (Egypt)`, shortName: `Cairo`, country: `Egypt`, cc: `EG`,
+        region: `Cairo Governorate`, state: `Cairo`,
+        address: `Tahrir Square, Qasr el-Nil, Cairo, 11511, Egypt`,
+        lat: 30.0444, lon: 31.2357, elevation: 23, tz: `Africa/Cairo`, gmt: `GMT+2`, utcOffsetHours: 2,
+        tempC: 19.4, humidity: 52, windSpeed: 14.5, windDir: 25, wmoCode: 1, msl: 1018.9, trend24h: 0.8,
+        daily: [
+          [1, 21.8, 11.4, 4], [0, 22.3, 11.9, 2], [0, 22.0, 11.6, 3],
+          [2, 20.6, 11.2, 12], [1, 21.4, 10.9, 5], [0, 22.5, 11.8, 2], [1, 21.9, 11.5, 4]
+        ]
+      },
+      {
+        id: `dubai`, label: `Dubai (United Arab Emirates)`, shortName: `Dubai`, country: `United Arab Emirates`, cc: `AE`,
+        region: `Dubai`, state: `Dubai`,
+        address: `Sheikh Mohammed bin Rashid Boulevard, Downtown Dubai, Dubai, United Arab Emirates`,
+        lat: 25.2048, lon: 55.2708, elevation: 5, tz: `Asia/Dubai`, gmt: `GMT+4`, utcOffsetHours: 4,
+        tempC: 24.1, humidity: 55, windSpeed: 15.2, windDir: 305, wmoCode: 0, msl: 1017.5, trend24h: 0.5,
+        daily: [
+          [0, 26.4, 18.2, 2], [0, 26.9, 18.6, 2], [1, 25.8, 18.0, 5],
+          [0, 26.2, 18.4, 3], [0, 27.1, 18.9, 2], [0, 26.7, 18.5, 2], [1, 25.9, 18.1, 6]
+        ]
+      },
+      {
+        id: `cape_town`, label: `Cape Town (South Africa)`, shortName: `Cape Town`, country: `South Africa`, cc: `ZA`,
+        region: `City of Cape Town`, state: `Western Cape`,
+        address: `Adderley Street, Cape Town City Centre, Cape Town, Western Cape, 8001, South Africa`,
+        lat: -33.9249, lon: 18.4241, elevation: 25, tz: `Africa/Johannesburg`, gmt: `GMT+2`, utcOffsetHours: 2,
+        tempC: 23.4, humidity: 57, windSpeed: 26.8, windDir: 155, wmoCode: 1, msl: 1016.4, trend24h: 1.5,
+        daily: [
+          [1, 25.8, 16.4, 8], [0, 27.1, 17.0, 4], [2, 24.6, 16.1, 16],
+          [1, 25.2, 15.8, 10], [0, 26.7, 16.5, 5], [1, 27.4, 17.2, 7], [2, 24.9, 16.0, 19]
+        ]
+      },
+      {
+        id: `nairobi`, label: `Nairobi (Kenya)`, shortName: `Nairobi`, country: `Kenya`, cc: `KE`,
+        region: `Nairobi County`, state: `Nairobi`,
+        address: `Kenyatta Avenue, Central Business District, Nairobi, 00100, Kenya`,
+        lat: -1.2921, lon: 36.8219, elevation: 1795, tz: `Africa/Nairobi`, gmt: `GMT+3`, utcOffsetHours: 3,
+        tempC: 21.6, humidity: 66, windSpeed: 13.4, windDir: 70, wmoCode: 2, msl: 1014.6, trend24h: -0.7,
+        daily: [
+          [2, 24.8, 14.2, 34], [80, 23.9, 14.6, 68], [80, 23.4, 14.1, 62],
+          [2, 25.1, 13.9, 28], [1, 25.6, 13.8, 18], [2, 24.7, 14.3, 32], [80, 23.8, 14.5, 64]
+        ]
+      },
+      {
+        id: `bangkok`, label: `Bangkok (Thailand)`, shortName: `Bangkok`, country: `Thailand`, cc: `TH`,
+        region: `Phra Nakhon District`, state: `Bangkok`,
+        address: `Ratchadamnoen Klang Road, Bowon Niwet, Phra Nakhon, Bangkok, 10200, Thailand`,
+        lat: 13.7563, lon: 100.5018, elevation: 2, tz: `Asia/Bangkok`, gmt: `GMT+7`, utcOffsetHours: 7,
+        tempC: 30.2, humidity: 62, windSpeed: 9.6, windDir: 65, wmoCode: 1, msl: 1012.7, trend24h: -0.4,
+        daily: [
+          [1, 32.8, 23.4, 10], [0, 33.1, 23.6, 6], [1, 32.5, 23.2, 12],
+          [2, 31.9, 23.0, 22], [1, 32.7, 23.5, 9], [0, 33.4, 23.8, 5], [1, 32.6, 23.3, 11]
+        ]
+      },
+      {
+        id: `santiago`, label: `Santiago (Chile)`, shortName: `Santiago`, country: `Chile`, cc: `CL`,
+        region: `Santiago Province`, state: `Santiago Metropolitan Region`,
+        address: `Plaza de Armas, Santiago, Provincia de Santiago, Región Metropolitana, 8320000, Chile`,
+        lat: -33.4489, lon: -70.6693, elevation: 570, tz: `America/Santiago`, gmt: `GMT-3`, utcOffsetHours: -3,
+        tempC: 27.5, humidity: 36, windSpeed: 14.2, windDir: 220, wmoCode: 0, msl: 1014.8, trend24h: 0.9,
+        daily: [
+          [0, 30.6, 13.4, 2], [0, 31.2, 13.8, 2], [1, 29.8, 13.1, 4],
+          [0, 30.9, 13.5, 2], [0, 31.8, 14.1, 1], [1, 29.4, 12.9, 5], [0, 30.5, 13.3, 2]
+        ]
+      },
+      {
+        id: `cologne`, label: `Cologne (Germany)`, shortName: `Cologne`, country: `Germany`, cc: `DE`,
+        region: `Cologne`, state: `North Rhine-Westphalia`,
+        address: `Domkloster 4, Altstadt-Nord, Innenstadt, Cologne, North Rhine-Westphalia, 50667, Germany`,
+        lat: 50.9375, lon: 6.9603, elevation: 53, tz: `Europe/Berlin`, gmt: `GMT+1`, utcOffsetHours: 1,
+        tempC: 6.1, humidity: 87, windSpeed: 15.4, windDir: 248, wmoCode: 61, msl: 1000.9, trend24h: -5.6,
+        daily: [
+          [61, 7.4, 3.2, 91], [53, 7.9, 3.6, 82], [3, 6.2, 1.4, 34],
+          [61, 5.8, 1.9, 76], [45, 5.1, 0.8, 22], [2, 5.9, 1.2, 14], [3, 6.4, 1.8, 29]
+        ]
+      },
+      {
+        id: `irkutsk`, label: `Irkutsk (Russia)`, shortName: `Irkutsk`, country: `Russia`, cc: `RU`,
+        region: `Irkutsk Urban Okrug`, state: `Irkutsk Oblast`,
+        address: `Lenina Street 14B, Pravoberezhny Okrug, Irkutsk, Irkutsk Oblast, 664025, Russia`,
+        lat: 52.2978, lon: 104.2964, elevation: 440, tz: `Asia/Irkutsk`, gmt: `GMT+8`, utcOffsetHours: 8,
+        tempC: -18.7, humidity: 76, windSpeed: 6.8, windDir: 315, wmoCode: 71, msl: 1034.2, trend24h: 2.3,
+        daily: [
+          [71, -15.4, -22.8, 64], [1, -16.9, -25.1, 14], [0, -18.2, -26.4, 6],
+          [2, -16.1, -23.7, 19], [71, -14.8, -21.9, 58], [3, -15.9, -23.0, 28], [1, -17.4, -24.6, 12]
+        ]
+      },
+      {
+        id: `auckland`, label: `Auckland (New Zealand)`, shortName: `Auckland`, country: `New Zealand`, cc: `NZ`,
+        region: `Auckland`, state: `Auckland`,
+        address: `Queen Street, Auckland Central, Waitematā, Auckland, 1010, New Zealand`,
+        lat: -36.8485, lon: 174.7633, elevation: 26, tz: `Pacific/Auckland`, gmt: `GMT+13`, utcOffsetHours: 13,
+        tempC: 21.4, humidity: 69, windSpeed: 19.2, windDir: 255, wmoCode: 2, msl: 1017.1, trend24h: 1.9,
+        daily: [
+          [2, 23.1, 16.2, 24], [1, 23.8, 16.6, 12], [80, 22.0, 15.8, 68],
+          [2, 22.7, 15.5, 20], [1, 23.9, 16.3, 10], [1, 24.3, 16.8, 14], [2, 22.9, 16.1, 26]
+        ]
+      },
+      {
+        id: `reykjavik`, label: `Reykjavík (Iceland)`, shortName: `Reykjavík`, country: `Iceland`, cc: `IS`,
+        region: `Capital Region`, state: `Reykjavík`,
+        address: `Austurstræti 16, Miðborg, Reykjavík, Capital Region, 101, Iceland`,
+        lat: 64.1466, lon: -21.9426, elevation: 14, tz: `Atlantic/Reykjavik`, gmt: `GMT+0`, utcOffsetHours: 0,
+        tempC: 1.2, humidity: 84, windSpeed: 28.4, windDir: 115, wmoCode: 66, msl: 984.6, trend24h: -8.4,
+        daily: [
+          [66, 2.6, -1.4, 92], [73, 1.4, -2.8, 86], [85, 0.8, -3.5, 74],
+          [2, 1.9, -2.1, 28], [61, 3.4, 0.2, 81], [80, 2.9, -0.8, 69], [3, 1.6, -1.9, 36]
+        ]
+      },
+      {
+        id: `stanley_tasmania`, label: `Stanley (Tasmania) (Australia)`, shortName: `Stanley`, country: `Australia`, cc: `AU`,
+        region: `Circular Head`, state: `Tasmania`,
+        address: `Church Street, Stanley, Circular Head Council, Tasmania, 7331, Australia`,
+        lat: -40.7634, lon: 145.2967, elevation: 12, tz: `Australia/Hobart`, gmt: `GMT+11`, utcOffsetHours: 11,
+        tempC: 17.8, humidity: 71, windSpeed: 24.6, windDir: 270, wmoCode: 2, msl: 1012.4, trend24h: -2.1,
+        daily: [
+          [2, 19.4, 12.8, 28], [80, 18.1, 11.9, 64], [1, 19.8, 12.2, 14],
+          [0, 21.2, 13.1, 6], [2, 20.1, 12.7, 22], [61, 17.6, 11.4, 78], [2, 18.9, 12.0, 25]
+        ]
+      },
+      {
+        id: `almaty`, label: `Almaty (Kazakhstan)`, shortName: `Almaty`, country: `Kazakhstan`, cc: `KZ`,
+        region: `Medeu District`, state: `Almaty`,
+        address: `Dostyk Avenue 85, Medeu District, Almaty, 050010, Kazakhstan`,
+        lat: 43.2220, lon: 76.8512, elevation: 835, tz: `Asia/Almaty`, gmt: `GMT+5`, utcOffsetHours: 5,
+        tempC: -4.8, humidity: 74, windSpeed: 5.2, windDir: 170, wmoCode: 45, msl: 1025.6, trend24h: 1.4,
+        daily: [
+          [45, -1.2, -8.4, 18], [71, -2.6, -9.2, 68], [2, -1.8, -8.8, 16],
+          [1, -0.4, -7.6, 10], [45, -1.9, -8.1, 20], [71, -3.2, -9.8, 62], [1, -1.1, -8.3, 12]
+        ]
+      },
+      {
+        id: `iqaluit`, label: `Nunavut / Iqaluit (Canada)`, shortName: `Iqaluit`, country: `Canada`, cc: `CA`,
+        region: `Qikiqtaaluk Region`, state: `Nunavut`,
+        address: `Ring Road, Downtown Iqaluit, Qikiqtaaluk Region, Nunavut, X0A 0H0, Canada`,
+        lat: 63.7467, lon: -68.5170, elevation: 34, tz: `America/Iqaluit`, gmt: `GMT-5`, utcOffsetHours: -5,
+        tempC: -22.4, humidity: 76, windSpeed: 23.5, windDir: 320, wmoCode: 73, msl: 1002.8, trend24h: -3.8,
+        daily: [
+          [73, -19.8, -26.2, 74], [3, -21.4, -27.9, 28], [1, -23.1, -29.4, 12],
+          [71, -20.6, -26.8, 62], [2, -22.0, -28.1, 18], [73, -18.9, -24.5, 78], [3, -21.2, -27.0, 31]
+        ]
+      },
+      {
+        id: `whitehorse`, label: `Yukon / Whitehorse (Canada)`, shortName: `Whitehorse`, country: `Canada`, cc: `CA`,
+        region: `Whitehorse`, state: `Yukon`,
+        address: `Main Street 212, Downtown Whitehorse, Yukon, Y1A 2B1, Canada`,
+        lat: 60.7212, lon: -135.0568, elevation: 706, tz: `America/Whitehorse`, gmt: `GMT-7`, utcOffsetHours: -7,
+        tempC: -17.3, humidity: 79, windSpeed: 9.4, windDir: 145, wmoCode: 71, msl: 1011.5, trend24h: 2.7,
+        daily: [
+          [71, -14.6, -21.8, 66], [3, -15.8, -23.2, 26], [2, -17.4, -24.9, 14],
+          [1, -18.2, -25.6, 8], [71, -15.1, -21.4, 62], [3, -16.0, -22.5, 29], [2, -17.1, -23.8, 16]
+        ]
+      }
+    ];
+
+    // Extended forward-geocoding city index (~60 more major world cities)
+    const EXTENDED_CITIES = [
+      { shortName: `Vienna`, country: `Austria`, cc: `AT`, state: `Vienna`, region: `Innere Stadt`, lat: 48.2082, lon: 16.3738, elevation: 171, tz: `Europe/Vienna`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Madrid`, country: `Spain`, cc: `ES`, state: `Community of Madrid`, region: `Madrid`, lat: 40.4168, lon: -3.7038, elevation: 657, tz: `Europe/Madrid`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Lisbon`, country: `Portugal`, cc: `PT`, state: `Lisbon`, region: `Lisboa`, lat: 38.7223, lon: -9.1393, elevation: 42, tz: `Europe/Lisbon`, gmt: `GMT+0`, utcOffsetHours: 0 },
+      { shortName: `Stockholm`, country: `Sweden`, cc: `SE`, state: `Stockholm County`, region: `Stockholm`, lat: 59.3293, lon: 18.0686, elevation: 28, tz: `Europe/Stockholm`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Copenhagen`, country: `Denmark`, cc: `DK`, state: `Capital Region`, region: `Copenhagen`, lat: 55.6761, lon: 12.5683, elevation: 14, tz: `Europe/Copenhagen`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Helsinki`, country: `Finland`, cc: `FI`, state: `Uusimaa`, region: `Helsinki`, lat: 60.1699, lon: 24.9384, elevation: 17, tz: `Europe/Helsinki`, gmt: `GMT+2`, utcOffsetHours: 2 },
+      { shortName: `Warsaw`, country: `Poland`, cc: `PL`, state: `Masovian Voivodeship`, region: `Warsaw`, lat: 52.2297, lon: 21.0122, elevation: 113, tz: `Europe/Warsaw`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Prague`, country: `Czechia`, cc: `CZ`, state: `Prague`, region: `Hlavní město Praha`, lat: 50.0755, lon: 14.4378, elevation: 235, tz: `Europe/Prague`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Athens`, country: `Greece`, cc: `GR`, state: `Attica`, region: `Central Athens`, lat: 37.9838, lon: 23.7275, elevation: 70, tz: `Europe/Athens`, gmt: `GMT+2`, utcOffsetHours: 2 },
+      { shortName: `Istanbul`, country: `Turkey`, cc: `TR`, state: `Istanbul`, region: `Fatih`, lat: 41.0082, lon: 28.9784, elevation: 39, tz: `Europe/Istanbul`, gmt: `GMT+3`, utcOffsetHours: 3 },
+      { shortName: `Moscow`, country: `Russia`, cc: `RU`, state: `Moscow`, region: `Central Administrative Okrug`, lat: 55.7558, lon: 37.6173, elevation: 156, tz: `Europe/Moscow`, gmt: `GMT+3`, utcOffsetHours: 3 },
+      { shortName: `Amsterdam`, country: `Netherlands`, cc: `NL`, state: `North Holland`, region: `Amsterdam`, lat: 52.3676, lon: 4.9041, elevation: 2, tz: `Europe/Amsterdam`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Brussels`, country: `Belgium`, cc: `BE`, state: `Brussels-Capital`, region: `Brussels`, lat: 50.8503, lon: 4.3517, elevation: 28, tz: `Europe/Brussels`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Dublin`, country: `Ireland`, cc: `IE`, state: `Leinster`, region: `Dublin`, lat: 53.3498, lon: -6.2603, elevation: 20, tz: `Europe/Dublin`, gmt: `GMT+0`, utcOffsetHours: 0 },
+      { shortName: `Edinburgh`, country: `United Kingdom`, cc: `GB`, state: `Scotland`, region: `City of Edinburgh`, lat: 55.9533, lon: -3.1883, elevation: 47, tz: `Europe/London`, gmt: `GMT+0`, utcOffsetHours: 0 },
+      { shortName: `Munich`, country: `Germany`, cc: `DE`, state: `Bavaria`, region: `Upper Bavaria`, lat: 48.1351, lon: 11.5820, elevation: 519, tz: `Europe/Berlin`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Milan`, country: `Italy`, cc: `IT`, state: `Lombardy`, region: `Milan`, lat: 45.4642, lon: 9.1900, elevation: 122, tz: `Europe/Rome`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Barcelona`, country: `Spain`, cc: `ES`, state: `Catalonia`, region: `Barcelonès`, lat: 41.3874, lon: 2.1686, elevation: 12, tz: `Europe/Madrid`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Klagenfurt`, country: `Austria`, cc: `AT`, state: `Carinthia`, region: `Klagenfurt am Wörthersee`, lat: 46.6365, lon: 14.3122, elevation: 446, tz: `Europe/Vienna`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Nuuk`, country: `Greenland`, cc: `GL`, state: `Sermersooq`, region: `Nuuk`, lat: 64.1814, lon: -51.6941, elevation: 28, tz: `America/Nuuk`, gmt: `GMT-2`, utcOffsetHours: -2 },
+      { shortName: `Svalbard`, country: `Norway`, cc: `NO`, state: `Svalbard`, region: `Longyearbyen`, lat: 78.2232, lon: 15.6267, elevation: 28, tz: `Arctic/Longyearbyen`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Hanoi`, country: `Vietnam`, cc: `VN`, state: `Hanoi`, region: `Hoàn Kiếm`, lat: 21.0278, lon: 105.8342, elevation: 12, tz: `Asia/Bangkok`, gmt: `GMT+7`, utcOffsetHours: 7 },
+      { shortName: `Kramatorsk`, country: `Ukraine`, cc: `UA`, state: `Donetsk Oblast`, region: `Kramatorsk Raion`, lat: 48.7390, lon: 37.5844, elevation: 72, tz: `Europe/Kyiv`, gmt: `GMT+2`, utcOffsetHours: 2 },
+      { shortName: `Chicago`, country: `United States`, cc: `US`, state: `Illinois`, region: `Cook County`, lat: 41.8781, lon: -87.6298, elevation: 181, tz: `America/Chicago`, gmt: `GMT-6`, utcOffsetHours: -6 },
+      { shortName: `Los Angeles`, country: `United States`, cc: `US`, state: `California`, region: `Los Angeles County`, lat: 34.0522, lon: -118.2437, elevation: 89, tz: `America/Los_Angeles`, gmt: `GMT-8`, utcOffsetHours: -8 },
+      { shortName: `Denver`, country: `United States`, cc: `US`, state: `Colorado`, region: `Denver County`, lat: 39.7392, lon: -104.9903, elevation: 1609, tz: `America/Denver`, gmt: `GMT-7`, utcOffsetHours: -7 },
+      { shortName: `Miami`, country: `United States`, cc: `US`, state: `Florida`, region: `Miami-Dade County`, lat: 25.7617, lon: -80.1918, elevation: 2, tz: `America/New_York`, gmt: `GMT-5`, utcOffsetHours: -5 },
+      { shortName: `Anchorage`, country: `United States`, cc: `US`, state: `Alaska`, region: `Anchorage Municipality`, lat: 61.2181, lon: -149.9003, elevation: 31, tz: `America/Anchorage`, gmt: `GMT-9`, utcOffsetHours: -9 },
+      { shortName: `Vancouver`, country: `Canada`, cc: `CA`, state: `British Columbia`, region: `Metro Vancouver`, lat: 49.2827, lon: -123.1207, elevation: 2, tz: `America/Vancouver`, gmt: `GMT-8`, utcOffsetHours: -8 },
+      { shortName: `Montreal`, country: `Canada`, cc: `CA`, state: `Quebec`, region: `Montreal`, lat: 45.5017, lon: -73.5673, elevation: 36, tz: `America/Toronto`, gmt: `GMT-5`, utcOffsetHours: -5 },
+      { shortName: `Mexico City`, country: `Mexico`, cc: `MX`, state: `CDMX`, region: `Cuauhtémoc`, lat: 19.4326, lon: -99.1332, elevation: 2240, tz: `America/Mexico_City`, gmt: `GMT-6`, utcOffsetHours: -6 },
+      { shortName: `Bogota`, country: `Colombia`, cc: `CO`, state: `Bogotá D.C.`, region: `La Candelaria`, lat: 4.7110, lon: -74.0721, elevation: 2640, tz: `America/Bogota`, gmt: `GMT-5`, utcOffsetHours: -5 },
+      { shortName: `Lima`, country: `Peru`, cc: `PE`, state: `Lima`, region: `Lima Province`, lat: -12.0464, lon: -77.0428, elevation: 154, tz: `America/Lima`, gmt: `GMT-5`, utcOffsetHours: -5 },
+      { shortName: `Rio de Janeiro`, country: `Brazil`, cc: `BR`, state: `Rio de Janeiro`, region: `Centro`, lat: -22.9068, lon: -43.1729, elevation: 11, tz: `America/Sao_Paulo`, gmt: `GMT-3`, utcOffsetHours: -3 },
+      { shortName: `Delhi`, country: `India`, cc: `IN`, state: `Delhi`, region: `New Delhi`, lat: 28.6139, lon: 77.2090, elevation: 216, tz: `Asia/Kolkata`, gmt: `GMT+5:30`, utcOffsetHours: 5.5 },
+      { shortName: `Shanghai`, country: `China`, cc: `CN`, state: `Shanghai`, region: `Huangpu District`, lat: 31.2304, lon: 121.4737, elevation: 4, tz: `Asia/Shanghai`, gmt: `GMT+8`, utcOffsetHours: 8 },
+      { shortName: `Hong Kong`, country: `China`, cc: `HK`, state: `Hong Kong`, region: `Central and Western`, lat: 22.3193, lon: 114.1694, elevation: 32, tz: `Asia/Hong_Kong`, gmt: `GMT+8`, utcOffsetHours: 8 },
+      { shortName: `Taipei`, country: `Taiwan`, cc: `TW`, state: `Taipei`, region: `Zhongzheng District`, lat: 25.0330, lon: 121.5654, elevation: 10, tz: `Asia/Taipei`, gmt: `GMT+8`, utcOffsetHours: 8 },
+      { shortName: `Jakarta`, country: `Indonesia`, cc: `ID`, state: `Jakarta`, region: `Central Jakarta`, lat: -6.2088, lon: 106.8456, elevation: 8, tz: `Asia/Jakarta`, gmt: `GMT+7`, utcOffsetHours: 7 },
+      { shortName: `Manila`, country: `Philippines`, cc: `PH`, state: `Metro Manila`, region: `Manila`, lat: 14.5995, lon: 120.9842, elevation: 16, tz: `Asia/Manila`, gmt: `GMT+8`, utcOffsetHours: 8 },
+      { shortName: `Melbourne`, country: `Australia`, cc: `AU`, state: `Victoria`, region: `Melbourne`, lat: -37.8136, lon: 144.9631, elevation: 31, tz: `Australia/Melbourne`, gmt: `GMT+11`, utcOffsetHours: 11 },
+      { shortName: `Perth`, country: `Australia`, cc: `AU`, state: `Western Australia`, region: `Perth`, lat: -31.9505, lon: 115.8605, elevation: 18, tz: `Australia/Perth`, gmt: `GMT+8`, utcOffsetHours: 8 },
+      { shortName: `Wellington`, country: `New Zealand`, cc: `NZ`, state: `Wellington`, region: `Wellington City`, lat: -41.2865, lon: 174.7762, elevation: 15, tz: `Pacific/Auckland`, gmt: `GMT+13`, utcOffsetHours: 13 },
+      { shortName: `Lagos`, country: `Nigeria`, cc: `NG`, state: `Lagos`, region: `Lagos Island`, lat: 6.5244, lon: 3.3792, elevation: 11, tz: `Africa/Lagos`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Johannesburg`, country: `South Africa`, cc: `ZA`, state: `Gauteng`, region: `City of Johannesburg`, lat: -26.2041, lon: 28.0473, elevation: 1753, tz: `Africa/Johannesburg`, gmt: `GMT+2`, utcOffsetHours: 2 },
+      { shortName: `Casablanca`, country: `Morocco`, cc: `MA`, state: `Casablanca-Settat`, region: `Casablanca`, lat: 33.5731, lon: -7.5898, elevation: 27, tz: `Africa/Casablanca`, gmt: `GMT+1`, utcOffsetHours: 1 },
+      { shortName: `Riyadh`, country: `Saudi Arabia`, cc: `SA`, state: `Riyadh Province`, region: `Riyadh`, lat: 24.7136, lon: 46.6753, elevation: 612, tz: `Asia/Riyadh`, gmt: `GMT+3`, utcOffsetHours: 3 },
+      { shortName: `Honolulu`, country: `United States`, cc: `US`, state: `Hawaii`, region: `Honolulu County`, lat: 21.3069, lon: -157.8583, elevation: 6, tz: `Pacific/Honolulu`, gmt: `GMT-10`, utcOffsetHours: -10 }
+    ];
+
+    // =========================================================================
+    // 3. APPLICATION STATE & CSS TOKEN READER
+    // =========================================================================
+    const appState = {
+      activeStationId: `bern`,
+      tempUnit: `C`,
+      activeTab: `report`,
+      currentTelemetry: null,
+      worldCountriesGeo: null,
+      leafletMap: null,
+      activeMarker: null,
+      stationMarkersLayer: null,
+      pressureChart: null,
+      logs: []
+    };
+
+    function getCssToken(varName) {
+      return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+    }
+
+    // =========================================================================
+    // 4. METEOROLOGICAL & GEOCODING SYNTHESIS ENGINE
+    // =========================================================================
+    function barometricSurfacePressure(mslHpa, elevationM, tempC) {
+      if (elevationM <= 0) return Number(mslHpa.toFixed(1));
+      const tempK = Math.max(210, tempC + 273.15);
+      const factor = Math.pow(1 - (0.0065 * elevationM) / tempK, 5.25588);
+      return Number((mslHpa * factor).toFixed(1));
+    }
+
+    function compassCardinal(deg) {
+      const dirs = [`N`, `NNE`, `NE`, `ENE`, `E`, `ESE`, `SE`, `SSE`, `S`, `SSW`, `SW`, `WSW`, `W`, `WNW`, `NW`, `NNW`];
+      const idx = Math.round(((deg % 360) + 360) % 360 / 22.5) % 16;
+      return dirs[idx];
+    }
+
+    function moistureLabel(rh) {
+      if (rh >= 80) return `High moisture saturation`;
+      if (rh >= 55) return `Moderate ambient moisture`;
+      if (rh >= 35) return `Comfortable dry air`;
+      return `Arid low-humidity airmass`;
+    }
+
+    function formatLat(lat) {
+      return `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? `N` : `S`}`;
+    }
+    function formatLon(lon) {
+      return `${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? `E` : `W`}`;
+    }
+
+    function convertTemp(tempC) {
+      if (appState.tempUnit === `F`) {
+        return Number(((tempC * 9) / 5 + 32).toFixed(1));
+      }
+      return Number(tempC.toFixed(1));
+    }
+
+    function unitSymbol() {
+      return appState.tempUnit === `F` ? `°F` : `°C`;
+    }
+
+    function buildHourlySeries(station) {
+      const labels = [];
+      const mslSeries = [];
+      const surfaceSeries = [];
+      const baseMsl = station.msl;
+      const baseSurface = station.surface !== undefined
+        ? station.surface
+        : barometricSurfacePressure(baseMsl, station.elevation, station.tempC);
+      const delta = baseMsl - baseSurface;
+      const trend = station.trend24h;
+
+      // Anchor hour 12 to exact current observation; build 00:00..23:00
+      for (let h = 0; h < 24; h++) {
+        const hh = String(h).padStart(2, `0`);
+        labels.push(`${hh}:00`);
+        const progress = (h - 12) / 23;
+        const diurnal = Math.sin(((h - 4) / 24) * Math.PI * 2) * 0.85;
+        const mslVal = Number((baseMsl + trend * progress + diurnal * (h === 12 ? 0 : 1)).toFixed(1));
+        const sfcVal = Number((mslVal - delta).toFixed(1));
+        mslSeries.push(mslVal);
+        surfaceSeries.push(sfcVal);
+      }
+      // Ensure exact match at 12:00 observation hour
+      mslSeries[12] = Number(baseMsl.toFixed(1));
+      surfaceSeries[12] = Number(baseSurface.toFixed(1));
+
+      return { labels, mslSeries, surfaceSeries };
+    }
+
+    function buildSevenDayForecast(station) {
+      const baseDate = new Date(Date.UTC(2026, 11, 19)); // 2026-12-19
+      const dayNames = [`Sun`, `Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat`];
+      return station.daily.map((d, idx) => {
+        const dt = new Date(baseDate.getTime() + idx * 86400000);
+        const iso = dt.toISOString().slice(0, 10);
+        const dayName = dayNames[dt.getUTCDay()];
+        return {
+          iso,
+          dayName,
+          wmoCode: d[0],
+          tMaxC: d[1],
+          tMinC: d[2],
+          precipProb: d[3]
+        };
+      });
+    }
+
+    function buildTelemetryFromPreset(preset) {
+      const surface = preset.surface !== undefined
+        ? preset.surface
+        : barometricSurfacePressure(preset.msl, preset.elevation, preset.tempC);
+      const delta = Number((surface - preset.msl).toFixed(1));
+      const hourly = buildHourlySeries({ ...preset, surface });
+      const daily = buildSevenDayForecast(preset);
+
+      const obsHour = 11 + (preset.utcOffsetHours || 0);
+      const obsDate = new Date(Date.UTC(2026, 11, 19, Math.floor(obsHour), (obsHour % 1) * 60 + 30));
+      const obsIso = `${obsDate.getUTCFullYear()}-${String(obsDate.getUTCMonth() + 1).padStart(2, `0`)}-${String(obsDate.getUTCDate()).padStart(2, `0`)} ${String(obsDate.getUTCHours()).padStart(2, `0`)}:${String(obsDate.getUTCMinutes()).padStart(2, `0`)}`;
+
+      return {
+        stationId: preset.id || `custom`,
+        name: preset.shortName,
+        displayTitle: `${preset.shortName}, ${preset.country}`,
+        country: preset.country,
+        countryCode: preset.cc,
+        region: preset.region || preset.shortName,
+        state: preset.state || preset.country,
+        address: preset.address || `${preset.shortName}, ${preset.state || ``}, ${preset.country}`.replace(/,\s*,/g, `,`),
+        lat: preset.lat,
+        lon: preset.lon,
+        elevation: preset.elevation,
+        timezone: preset.tz,
+        gmt: preset.gmt,
+        obsTime: preset.id === `bern` ? `2026-12-19 12:30` : obsIso,
+        tempC: preset.tempC,
+        humidity: preset.humidity,
+        windSpeed: preset.windSpeed,
+        windDir: preset.windDir,
+        wmoCode: preset.wmoCode,
+        msl: preset.msl,
+        surface,
+        delta,
+        trend24h: preset.trend24h,
+        hourly,
+        daily,
+        resolvedType: `Preset Station`
+      };
+    }
+
+    // Point-in-polygon detection on loaded Natural Earth countries-50m GeoJSON
+    function pointInRing(lon, lat, ring) {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const xi = ring[i][0], yi = ring[i][1];
+        const xj = ring[j][0], yj = ring[j][1];
+        const intersect = ((yi > lat) !== (yj > lat)) && (lon < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function pointInFeature(lon, lat, feature) {
+      const geom = feature.geometry;
+      if (!geom) return false;
+      if (geom.type === `Polygon`) {
+        if (!pointInRing(lon, lat, geom.coordinates[0])) return false;
+        for (let k = 1; k < geom.coordinates.length; k++) {
+          if (pointInRing(lon, lat, geom.coordinates[k])) return false;
+        }
+        return true;
+      }
+      if (geom.type === `MultiPolygon`) {
+        for (let p = 0; p < geom.coordinates.length; p++) {
+          const poly = geom.coordinates[p];
+          if (pointInRing(lon, lat, poly[0])) {
+            let inHole = false;
+            for (let k = 1; k < poly.length; k++) {
+              if (pointInRing(lon, lat, poly[k])) { inHole = true; break; }
+            }
+            if (!inHole) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function inferOceanBasin(lat, lon) {
+      if (lat >= 66.5) return `Arctic Ocean`;
+      if (lat <= -60.0) return `Southern Ocean`;
+      if (lon >= 20 && lon <= 146 && lat < 30) return `Indian Ocean`;
+      if (lon > -70 && lon < 20) return lat >= 0 ? `North Atlantic Ocean` : `South Atlantic Ocean`;
+      return lat >= 0 ? `North Pacific Ocean` : `South Pacific Ocean`;
+    }
+
+    function resolveCountryAtCoordinate(lat, lon) {
+      if (appState.worldCountriesGeo && appState.worldCountriesGeo.features) {
+        for (const feat of appState.worldCountriesGeo.features) {
+          if (pointInFeature(lon, lat, feat)) {
+            return { isLand: true, name: feat.properties?.name || `Landmass Territory` };
+          }
+        }
+      }
+      return { isLand: false, name: inferOceanBasin(lat, lon) };
+    }
+
+    function deterministicHash(lat, lon) {
+      const v = Math.sin(lat * 12.9898 + lon * 78.233) * 43758.5453;
+      return v - Math.floor(v);
+    }
+
+    function synthesizeCoordinateTelemetry(lat, lon, overrideMeta) {
+      const seed = deterministicHash(lat, lon);
+      const absLat = Math.abs(lat);
+
+      // December 19 seasonal solar baseline (winter north, summer south)
+      const seasonalShift = lat >= 0 ? -9.5 * Math.sin((absLat / 90) * Math.PI * 0.85) : 5.5 * Math.sin((absLat / 90) * Math.PI * 0.75);
+      const baseEqTemp = 29.0 - (absLat / 90) * 34.0 + seasonalShift + (seed - 0.5) * 6.0;
+
+      let geoInfo = { isLand: true, name: `Unknown` };
+      if (overrideMeta) {
+        geoInfo = { isLand: true, name: overrideMeta.country };
+      } else {
+        geoInfo = resolveCountryAtCoordinate(lat, lon);
+      }
+
+      const elevation = overrideMeta
+        ? overrideMeta.elevation
+        : (geoInfo.isLand ? Math.round(20 + Math.pow(seed, 2) * 950) : 0);
+
+      const lapseAdj = -(elevation * 0.0065);
+      const tempC = Number((baseEqTemp + lapseAdj).toFixed(1));
+      const msl = Number((1012 + (seed - 0.5) * 24 - (absLat > 55 ? 8 : 0)).toFixed(1));
+      const surface = barometricSurfacePressure(msl, elevation, tempC);
+      const humidity = Math.round(Math.min(96, Math.max(28, (geoInfo.isLand ? 62 : 82) + (seed - 0.5) * 34)));
+      const windSpeed = Number(((geoInfo.isLand ? 8 : 22) + seed * 18).toFixed(1));
+      const windDir = Math.round((seed * 360) % 360);
+
+      let wmoCode = 2;
+      if (tempC < -2 && humidity > 70) wmoCode = 71;
+      else if (humidity > 83 && seed > 0.45) wmoCode = 61;
+      else if (humidity > 78 && seed <= 0.45) wmoCode = 45;
+      else if (tempC > 25 && humidity > 75) wmoCode = 80;
+      else if (humidity < 45) wmoCode = 0;
+      else wmoCode = seed > 0.5 ? 1 : 3;
+
+      const trend24h = Number(((seed - 0.48) * 11.4).toFixed(1));
+      const daily = [];
+      for (let d = 0; d < 7; d++) {
+        const dSeed = deterministicHash(lat + d * 1.3, lon - d * 0.9);
+        const tMax = Number((tempC + 2.4 + (dSeed - 0.5) * 4.2).toFixed(1));
+        const tMin = Number((tempC - 4.1 + (dSeed - 0.5) * 3.8).toFixed(1));
+        const precipProb = Math.round(Math.min(95, Math.max(4, humidity - 15 + (dSeed - 0.5) * 45)));
+        const dCode = precipProb > 70 ? (tMax < 2 ? 71 : 61) : precipProb > 45 ? 3 : (dSeed > 0.5 ? 1 : 2);
+        daily.push([dCode, tMax, tMin, precipProb]);
+      }
+
+      const utcOff = overrideMeta ? overrideMeta.utcOffsetHours : Math.round(lon / 15);
+      const gmtSign = utcOff >= 0 ? `+` : ``;
+
+      const syntheticStation = {
+        id: overrideMeta ? `city_${overrideMeta.shortName.toLowerCase().replace(/\s+/g, `_`)}` : `custom`,
+        shortName: overrideMeta ? overrideMeta.shortName : (geoInfo.isLand ? `${geoInfo.name} Coordinate` : geoInfo.name),
+        country: overrideMeta ? overrideMeta.country : (geoInfo.isLand ? geoInfo.name : `International Waters`),
+        cc: overrideMeta ? overrideMeta.cc : (geoInfo.isLand ? `GEO` : `OCN`),
+        region: overrideMeta ? overrideMeta.region : (geoInfo.isLand ? `Interpolated Grid Cell` : geoInfo.name),
+        state: overrideMeta ? overrideMeta.state : (geoInfo.isLand ? geoInfo.name : `Marine Surface`),
+        address: overrideMeta
+          ? `${overrideMeta.shortName}, ${overrideMeta.region}, ${overrideMeta.state}, ${overrideMeta.country}`
+          : `${formatLat(lat)}, ${formatLon(lon)} — ${geoInfo.isLand ? geoInfo.name : `${geoInfo.name} (Marine Grid)`}`,
+        lat: Number(lat.toFixed(4)),
+        lon: Number(lon.toFixed(4)),
+        elevation,
+        tz: overrideMeta ? overrideMeta.tz : `Etc/GMT${utcOff <= 0 ? `+${Math.abs(utcOff)}` : `-${utcOff}`}`,
+        gmt: overrideMeta ? overrideMeta.gmt : `GMT${gmtSign}${utcOff}`,
+        utcOffsetHours: utcOff,
+        tempC,
+        humidity,
+        windSpeed,
+        windDir,
+        wmoCode,
+        msl,
+        surface,
+        trend24h,
+        daily
+      };
+
+      const res = buildTelemetryFromPreset(syntheticStation);
+      res.resolvedType = overrideMeta ? `Forward Geocoded City` : (geoInfo.isLand ? `Custom Land Coordinate` : `Marine Coordinate`);
+      return res;
+    }
+
+    // =========================================================================
+    // 5. DIAGNOSTIC LOGS & REPORT BUILDERS
+    // =========================================================================
+    function buildEndpointUrl(t) {
+      return `GET api.open-meteo.com/v1/forecast?latitude=${t.lat.toFixed(4)}&longitude=${t.lon.toFixed(4)}&current=temperature_2m%2Crelative_humidity_2m%2Csurface_pressure%2Cpressure_msl%2Cwind_speed_10m%2Cwind_direction_10m%2Cweather_code&hourly=temperature_2m%2Crelative_humidity_2m%2Csurface_pressure%2Cpressure_msl%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto`;
+    }
+
+    function buildFormattedReport(t) {
+      const wmo = getWmoInfo(t.wmoCode);
+      const dispTemp = convertTemp(t.tempC);
+      const u = unitSymbol();
+      const bearing = compassCardinal(t.windDir);
+      const endpoint = buildEndpointUrl(t).replace(/^GET\s+/, ``);
+
+      return [
+        `=======================================================================`,
+        `                  OPEN-METEO REST API WEATHER REPORT`,
+        `=======================================================================`,
+        `Station Target   : ${t.displayTitle}`,
+        `Coordinates      : Lat ${t.lat.toFixed(4)}, Lon ${t.lon.toFixed(4)}`,
+        `API Endpoint     : ${endpoint}`,
+        `Data Mode        : mX52 Reference Telemetry (${t.resolvedType})`,
+        `Nominatim Place  : ${t.address}`,
+        `-----------------------------------------------------------------------`,
+        `PARSED METEO METRICS (current + surface_pressure / pressure_msl):`,
+        `  • Observation Time : ${t.obsTime.replace(` `, `T`)} (${t.timezone})`,
+        `  • Temperature (2m) : ${dispTemp} ${u}`,
+        `  • Wind Speed (10m) : ${t.windSpeed.toFixed(1)} km/h @ ${t.windDir}° (${bearing})`,
+        `  • Rel. Humidity    : ${t.humidity} %`,
+        `  • Surface Pressure : ${t.surface.toFixed(1)} hPa`,
+        `  • Sea-Level (MSL)  : ${t.msl.toFixed(1)} hPa`,
+        `  • Δ Sea-Level      : ${t.delta > 0 ? `+` : ``}${t.delta.toFixed(1)} hPa`,
+        `  • WMO Weather Code : ${t.wmoCode} -> ${wmo.desc} ${wmo.emoji} (Pascal: ${wmo.pascal})`,
+        `  • Elevation        : ${t.elevation} m above sea level`,
+        `-----------------------------------------------------------------------`,
+        `7-DAY FORECAST SUMMARY (${t.daily[0].iso} to ${t.daily[6].iso}):`,
+        ...t.daily.map(d => {
+          const dw = getWmoInfo(d.wmoCode);
+          return `  • ${d.iso} (${d.dayName}) : ${convertTemp(d.tMaxC)} / ${convertTemp(d.tMinC)} ${u} | ${d.precipProb}% precip | WMO ${d.wmoCode} ${dw.emoji}`;
+        }),
+        `=======================================================================`
+      ].join(`\n`);
+    }
+
+    function buildOpenMeteoJson(t) {
+      const payload = {
+        latitude: Number(t.lat.toFixed(4)),
+        longitude: Number(t.lon.toFixed(4)),
+        elevation: t.elevation,
+        timezone: t.timezone,
+        timezone_abbreviation: t.gmt,
+        current_units: {
+          temperature_2m: unitSymbol(),
+          relative_humidity_2m: `%`,
+          surface_pressure: `hPa`,
+          pressure_msl: `hPa`,
+          wind_speed_10m: `km/h`,
+          wind_direction_10m: `°`,
+          weather_code: `wmo code`
+        },
+        current: {
+          time: t.obsTime.replace(` `, `T`),
+          temperature_2m: convertTemp(t.tempC),
+          relative_humidity_2m: t.humidity,
+          surface_pressure: t.surface,
+          pressure_msl: t.msl,
+          wind_speed_10m: t.windSpeed,
+          wind_direction_10m: t.windDir,
+          weather_code: t.wmoCode
+        },
+        hourly: {
+          time: t.hourly.labels.slice(0, 6).map(h => `2026-12-19T${h}`),
+          pressure_msl: t.hourly.mslSeries.slice(0, 6),
+          surface_pressure: t.hourly.surfaceSeries.slice(0, 6)
+        },
+        daily: {
+          time: t.daily.map(d => d.iso),
+          weather_code: t.daily.map(d => d.wmoCode),
+          temperature_2m_max: t.daily.map(d => convertTemp(d.tMaxC)),
+          temperature_2m_min: t.daily.map(d => convertTemp(d.tMinC)),
+          precipitation_probability_max: t.daily.map(d => d.precipProb)
+        }
+      };
+      return JSON.stringify(payload, null, 2);
+    }
+
+    function buildNominatimJson(t) {
+      const payload = {
+        place_id: Math.abs(Math.round(t.lat * 10000 + t.lon * 1000)) + 100482,
+        osm_type: `relation`,
+        lat: t.lat.toFixed(4),
+        lon: t.lon.toFixed(4),
+        display_name: t.address,
+        address: {
+          city: t.name,
+          county: t.region,
+          state: t.state,
+          country: t.country,
+          country_code: t.countryCode.toLowerCase()
+        }
+      };
+      return JSON.stringify(payload, null, 2);
+    }
+
+    function appendActivityLog(msg) {
+      const now = new Date();
+      const stamp = `${String(now.getHours()).padStart(2, `0`)}:${String(now.getMinutes()).padStart(2, `0`)}:${String(now.getSeconds()).padStart(2, `0`)}`;
+      appState.logs.unshift(`[${stamp}] ${msg}`);
+      if (appState.logs.length > 25) appState.logs.pop();
+      renderActivityLog();
+    }
+
+    function renderActivityLog() {
+      const container = document.getElementById(`activity-log`);
+      if (!container) return;
+      if (appState.logs.length === 0) {
+        container.innerHTML = `<div class="activity-entry">Diagnostic event stream cleared. Select a station or query coordinates to log telemetry.</div>`;
+        return;
+      }
+      container.innerHTML = appState.logs.map(line => `<div class="activity-entry">${escapeHtml(line)}</div>`).join(``);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, `&amp;`)
+        .replace(/</g, `&lt;`)
+        .replace(/>/g, `&gt;`)
+        .replace(/"/g, `&quot;`);
+    }
+
+    // =========================================================================
+    // 6. UI RENDERING PIPELINE
+    // =========================================================================
+    function renderTelemetry(t) {
+      appState.currentTelemetry = t;
+      const wmo = getWmoInfo(t.wmoCode);
+      const u = unitSymbol();
+
+      // Sync numeric inputs
+      const latEl = document.getElementById(`input-lat`);
+      const lonEl = document.getElementById(`input-lon`);
+      if (latEl) latEl.value = t.lat.toFixed(4);
+      if (lonEl) lonEl.value = t.lon.toFixed(4);
+
+      // Update status strip
+      const statusMsg = document.getElementById(`status-message`);
+      const statusLat = document.getElementById(`status-latency`);
+      if (statusMsg) statusMsg.textContent = `Telemetry resync: ${formatLat(t.lat)}, ${formatLon(t.lon)} — pressure_msl (${t.msl.toFixed(1)} hPa) verified.`;
+      if (statusLat) statusLat.textContent = `${Math.floor(8 + Math.random() * 6)} ms`;
+
+      // Hero banner
+      setText(`hero-wmo-emoji`, wmo.emoji);
+      setText(`hero-wmo-code`, `WMO CODE ${t.wmoCode}`);
+      setText(`hero-station-name`, t.displayTitle);
+      setText(`hero-station-address`, t.address);
+      setText(`meta-coords`, `${formatLat(t.lat)}, ${formatLon(t.lon)}`);
+      setText(`meta-elevation`, `${t.elevation} m a.s.l.`);
+      setText(`meta-timezone`, `${t.timezone} (${t.gmt})`);
+      setText(`meta-obs-time`, t.obsTime);
+
+      // 4 KPI Cards
+      const todayMax = convertTemp(t.daily[0].tMaxC);
+      const todayMin = convertTemp(t.daily[0].tMinC);
+      setText(`kpi-temp-range`, `Temperature (2m) · Today ${todayMax}° / ${todayMin}°`);
+      setText(`kpi-temp-val`, `${convertTemp(t.tempC)} ${u}`);
+      setText(`kpi-temp-cond`, `Condition: ${wmo.desc} ${wmo.emoji}`);
+
+      setText(`kpi-wind-val`, `${t.windSpeed.toFixed(1)} km/h`);
+      setText(`kpi-wind-bearing`, `Bearing: ${t.windDir}° (${compassCardinal(t.windDir)})`);
+
+      setText(`kpi-humidity-val`, `${t.humidity} %`);
+      setText(`kpi-humidity-desc`, `Moisture saturation: ${moistureLabel(t.humidity)}`);
+
+      setText(`kpi-pressure-val`, `${t.surface.toFixed(1)} hPa`);
+      setText(`kpi-pressure-msl`, `MSL: ${t.msl.toFixed(1)} hPa | Δ Sea-level: ${t.delta > 0 ? `+` : ``}${t.delta.toFixed(1)} hPa`);
+
+      // Map labels
+      setText(`map-coord-readout`, `${t.lat.toFixed(4)}, ${t.lon.toFixed(4)}`);
+      setText(`map-active-marker`, `Active Marker: ${t.name} (${t.lat.toFixed(4)}, ${t.lon.toFixed(4)})`);
+
+      // 7-day forecast
+      setText(`forecast-date-span`, `${t.daily[0].iso} to ${t.daily[6].iso}`);
+      renderForecastGrid(t);
+
+      // Pressure chart & stats
+      setText(`pressure-trend-pill`, `24h Trend: ${t.trend24h > 0 ? `+` : ``}${t.trend24h.toFixed(1)} hPa`);
+      const meanMsl = (t.hourly.mslSeries.reduce((a, b) => a + b, 0) / 24).toFixed(1);
+      const meanSfc = (t.hourly.surfaceSeries.reduce((a, b) => a + b, 0) / 24).toFixed(1);
+      setText(`stat-mean-msl`, `${meanMsl} hPa`);
+      setText(`stat-mean-sfc`, `${meanSfc} hPa`);
+      setText(`stat-alt-offset`, `${t.delta > 0 ? `+` : ``}${t.delta.toFixed(1)} hPa`);
+      renderPressureChart(t);
+
+      // Reverse geocoding table
+      renderReverseGeoTable(t);
+
+      // Telemetry log output
+      renderLogOutput();
+
+      // WMO Decoder active highlight
+      setText(`wmo-active-pill`, `Active Code: ${t.wmoCode} (${wmo.desc})`);
+      renderWmoTable();
+
+      // Active station chip highlight
+      updateStationChipsUI();
+
+      // Map marker pan
+      updateActiveMapMarker(t);
+    }
+
+    function setText(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    function renderForecastGrid(t) {
+      const grid = document.getElementById(`forecast-grid`);
+      if (!grid) return;
+      grid.innerHTML = t.daily.map((d, idx) => {
+        const wmo = getWmoInfo(d.wmoCode);
+        const hi = convertTemp(d.tMaxC);
+        const lo = convertTemp(d.tMinC);
+        return `
+          <article class="forecast-card ${idx === 0 ? `is-today` : ``}">
+            <div>
+              <div class="forecast-day">${d.dayName}</div>
+              <div class="forecast-date">${d.iso}</div>
+            </div>
+            <div class="forecast-icon" title="${escapeHtml(wmo.desc)}">${wmo.emoji}</div>
+            <div class="forecast-temps">${hi}° / ${lo}°</div>
+            <div class="forecast-precip-text">${d.precipProb}% precip</div>
+            <div class="forecast-precip-bar">
+              <div class="forecast-precip-fill" style="width: ${d.precipProb}%;"></div>
+            </div>
+          </article>
+        `;
+      }).join(``);
+    }
+
+    function renderReverseGeoTable(t) {
+      const tbody = document.getElementById(`reverse-geo-tbody`);
+      if (!tbody) return;
+      const rows = [
+        [`Place / City`, t.name],
+        [`County / Region`, t.region],
+        [`State / Canton`, t.state],
+        [`Country`, `${t.country} (${t.countryCode})`],
+        [`Display Name`, t.address]
+      ];
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <th scope="row" style="width: 36%;">${escapeHtml(r[0])}</th>
+          <td>${escapeHtml(r[1])}</td>
+        </tr>
+      `).join(``);
+      setText(`geo-status-pill`, t.resolvedType);
+    }
+
+    function renderLogOutput() {
+      const t = appState.currentTelemetry;
+      if (!t) return;
+      const endpointEl = document.getElementById(`api-endpoint-bar`);
+      const outEl = document.getElementById(`telemetry-log-output`);
+      if (endpointEl) {
+        if (appState.activeTab === `nominatim`) {
+          endpointEl.textContent = `GET nominatim.openstreetmap.org/reverse?format=json&lat=${t.lat.toFixed(4)}&lon=${t.lon.toFixed(4)}&zoom=18&addressdetails=1`;
+        } else {
+          endpointEl.textContent = buildEndpointUrl(t);
+        }
+      }
+      if (outEl) {
+        if (appState.activeTab === `report`) outEl.textContent = buildFormattedReport(t);
+        else if (appState.activeTab === `meteo`) outEl.textContent = buildOpenMeteoJson(t);
+        else outEl.textContent = buildNominatimJson(t);
+      }
+    }
+
+    function renderWmoTable() {
+      const tbody = document.getElementById(`wmo-tbody`);
+      if (!tbody) return;
+      const queryEl = document.getElementById(`wmo-filter-input`);
+      const catEl = document.getElementById(`wmo-category-select`);
+      const query = (queryEl ? queryEl.value : ``).trim().toLowerCase();
+      const cat = catEl ? catEl.value : `all`;
+      const activeCode = appState.currentTelemetry ? Number(appState.currentTelemetry.wmoCode) : -1;
+
+      const filtered = WMO_CODES.filter(item => {
+        if (cat !== `all` && item.category !== cat) return false;
+        if (!query) return true;
+        return String(item.code).includes(query)
+          || item.desc.toLowerCase().includes(query)
+          || item.category.toLowerCase().includes(query)
+          || item.pascal.toLowerCase().includes(query);
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5">No WMO weather codes match your filter. Adjust the query or reset the category.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => `
+        <tr class="${item.code === activeCode ? `is-active-row` : ``}">
+          <td class="mono-value">${item.code}</td>
+          <td style="font-size: 1.15rem;">${item.emoji}</td>
+          <td>${escapeHtml(item.desc)}</td>
+          <td class="mono-value">${item.category}</td>
+          <td class="mono-value">${escapeHtml(item.pascal)}</td>
+        </tr>
+      `).join(``);
+    }
+
+    // =========================================================================
+    // 7. CHART.JS — 24H SURFACE VS SEA-LEVEL PRESSURE
+    // =========================================================================
+    function renderPressureChart(t) {
+      const canvas = document.getElementById(`pressure-chart`);
+      if (!canvas || typeof Chart === `undefined`) return;
+
+      const c1 = getCssToken(`--data-1`) || `#0f62fe`;
+      const c2 = getCssToken(`--data-2`) || `#6929c4`;
+      const gridColor = getCssToken(`--outline-variant`) || `#e0e0e0`;
+      const labelColor = getCssToken(`--on-surface-variant`) || `#525252`;
+
+      if (appState.pressureChart) {
+        appState.pressureChart.destroy();
+      }
+
+      appState.pressureChart = new Chart(canvas.getContext(`2d`), {
+        type: `line`,
+        data: {
+          labels: t.hourly.labels,
+          datasets: [
+            {
+              label: `Sea-Level (pressure_msl)`,
+              data: t.hourly.mslSeries,
+              borderColor: c1,
+              backgroundColor: c1,
+              borderWidth: 2,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+              tension: 0.25
+            },
+            {
+              label: `Surface (surface_pressure)`,
+              data: t.hourly.surfaceSeries,
+              borderColor: c2,
+              backgroundColor: c2,
+              borderWidth: 2,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+              tension: 0.25
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: `index`, intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              cornerRadius: 0,
+              callbacks: {
+                label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)} hPa`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: gridColor },
+              ticks: {
+                color: labelColor,
+                maxTicksLimit: 8,
+                font: { family: `IBM Plex Mono`, size: 11 }
+              }
+            },
+            y: {
+              grid: { color: gridColor },
+              ticks: {
+                color: labelColor,
+                font: { family: `IBM Plex Mono`, size: 11 },
+                callback: v => `${v} hPa`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. LEAFLET VECTOR MAP (NATURAL EARTH 50M TOPOJSON — ZERO RASTER TILES)
+    // =========================================================================
+    function initVectorMap() {
+      const mapEl = document.getElementById(`station-map`);
+      if (!mapEl || typeof L === `undefined`) return;
+
+      const map = L.map(`station-map`, {
+        center: [24, 12],
+        zoom: 2,
+        minZoom: 1,
+        maxZoom: 6,
+        scrollWheelZoom: false,
+        worldCopyJump: true
+      });
+      map.attributionControl.addAttribution(`Boundaries: Natural Earth (public domain)`);
+      appState.leafletMap = map;
+
+      const landFill = getCssToken(`--map-land`) || `#e8e8e8`;
+      const landBorder = getCssToken(`--map-border`) || `#8d8d8d`;
+      const landHover = getCssToken(`--map-land-active`) || `#d0e2ff`;
+      const primaryColor = getCssToken(`--primary`) || `#0f62fe`;
+      const secondaryData = getCssToken(`--data-2`) || `#6929c4`;
+      const inkColor = getCssToken(`--on-surface`) || `#161616`;
+
+      fetch(`https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json`)
+        .then(r => r.json())
+        .then(topo => {
+          const geo = topojson.feature(topo, topo.objects.countries);
+          appState.worldCountriesGeo = geo;
+
+          L.geoJSON(geo, {
+            style: {
+              fillColor: landFill,
+              fillOpacity: 1,
+              color: landBorder,
+              weight: 0.65
+            },
+            onEachFeature: (feature, layer) => {
+              const countryName = feature.properties?.name || `Territory`;
+              layer.on(`mouseover`, () => {
+                layer.setStyle({ fillColor: landHover });
+                setText(`map-hover-country`, `Region: ${countryName}`);
+              });
+              layer.on(`mouseout`, () => {
+                layer.setStyle({ fillColor: landFill });
+                setText(`map-hover-country`, `Click map to inspect coordinate`);
+              });
+            }
+          }).addTo(map);
+
+          // Render 35 preset station markers on top of basemap
+          const markersGroup = L.layerGroup().addTo(map);
+          PRESET_STATIONS.forEach(st => {
+            const marker = L.circleMarker([st.lat, st.lon], {
+              radius: 5,
+              color: inkColor,
+              weight: 1.5,
+              fillColor: primaryColor,
+              fillOpacity: 0.9
+            });
+            marker.bindTooltip(`${st.shortName} (${st.tempC}°C)`, { direction: `top` });
+            marker.on(`click`, ev => {
+              L.DomEvent.stopPropagation(ev);
+              selectPresetStation(st.id);
+            });
+            marker.addTo(markersGroup);
+          });
+          appState.stationMarkersLayer = markersGroup;
+
+          // Highlight active marker
+          if (appState.currentTelemetry) {
+            updateActiveMapMarker(appState.currentTelemetry);
+          }
+
+          // Click anywhere on globe to synthesize weather & reverse geocode
+          map.on(`click`, ev => {
+            const lat = Number(ev.latlng.lat.toFixed(4));
+            const lon = Number(Math.max(-180, Math.min(180, ev.latlng.lng)).toFixed(4));
+            queryCustomCoordinate(lat, lon);
+          });
+
+          map.invalidateSize();
+        })
+        .catch(() => {
+          setText(`map-hover-country`, `Vector basemap unavailable offline; station telemetry active`);
+        });
+    }
+
+    function updateActiveMapMarker(t) {
+      const map = appState.leafletMap;
+      if (!map) return;
+      const highlightColor = getCssToken(`--data-4`) || `#9f1853`;
+      const bgWhite = getCssToken(`--background`) || `#ffffff`;
+
+      if (appState.activeMarker) {
+        map.removeLayer(appState.activeMarker);
+      }
+
+      appState.activeMarker = L.circleMarker([t.lat, t.lon], {
+        radius: 8,
+        color: bgWhite,
+        weight: 2.5,
+        fillColor: highlightColor,
+        fillOpacity: 1
+      })
+        .bindPopup(`<strong>${escapeHtml(t.displayTitle)}</strong><br>${formatLat(t.lat)}, ${formatLon(t.lon)}<br>${convertTemp(t.tempC)} ${unitSymbol()} &middot; ${t.surface.toFixed(1)} hPa`)
+        .addTo(map);
+    }
+
+    // =========================================================================
+    // 9. HOISTED EVENT HANDLERS (CALLED BY INLINE HTML ATTRIBUTES)
+    // =========================================================================
+    function selectPresetStation(stationId) {
+      if (stationId === `custom`) return;
+      const found = PRESET_STATIONS.find(s => s.id === stationId);
+      if (!found) return;
+
+      appState.activeStationId = found.id;
+      const selectEl = document.getElementById(`station-select`);
+      if (selectEl) selectEl.value = found.id;
+
+      const telemetry = buildTelemetryFromPreset(found);
+      renderTelemetry(telemetry);
+      if (appState.leafletMap) {
+        appState.leafletMap.flyTo([found.lat, found.lon], 4, { duration: 0.5 });
+      }
+      appendActivityLog(`Loaded station preset: ${found.label} [${found.lat.toFixed(4)}, ${found.lon.toFixed(4)}]`);
+      persistAppState();
+    }
+
+    function handleCoordinateInput() {
+      appState.activeStationId = `custom`;
+      const selectEl = document.getElementById(`station-select`);
+      if (selectEl) selectEl.value = `custom`;
+      updateStationChipsUI();
+    }
+
+    function fetchWeatherForInputs() {
+      const latEl = document.getElementById(`input-lat`);
+      const lonEl = document.getElementById(`input-lon`);
+      if (!latEl || !lonEl) return;
+
+      const lat = parseFloat(latEl.value);
+      const lon = parseFloat(lonEl.value);
+
+      if (Number.isNaN(lat) || lat < -90 || lat > 90) {
+        latEl.classList.add(`is-error`);
+        setText(`status-message`, `Invalid latitude: enter a value between -90° and 90°.`);
+        return;
+      }
+      if (Number.isNaN(lon) || lon < -180 || lon > 180) {
+        lonEl.classList.add(`is-error`);
+        setText(`status-message`, `Invalid longitude: enter a value between -180° and 180°.`);
+        return;
+      }
+      latEl.classList.remove(`is-error`);
+      lonEl.classList.remove(`is-error`);
+
+      // Check if matches an existing preset closely
+      const match = PRESET_STATIONS.find(s => Math.abs(s.lat - lat) < 0.01 && Math.abs(s.lon - lon) < 0.01);
+      if (match) {
+        selectPresetStation(match.id);
+        return;
+      }
+      queryCustomCoordinate(lat, lon);
+    }
+
+    function queryCustomCoordinate(lat, lon) {
+      appState.activeStationId = `custom`;
+      const selectEl = document.getElementById(`station-select`);
+      if (selectEl) selectEl.value = `custom`;
+
+      const telemetry = synthesizeCoordinateTelemetry(lat, lon, null);
+      renderTelemetry(telemetry);
+      if (appState.leafletMap) {
+        appState.leafletMap.panTo([lat, lon]);
+      }
+      appendActivityLog(`Queried coordinate: ${formatLat(lat)}, ${formatLon(lon)} -> ${telemetry.country}`);
+      persistAppState();
+    }
+
+    function executeCitySearch(rawQuery) {
+      const q = (rawQuery || ``).trim();
+      const headerInput = document.getElementById(`header-city-search`);
+      const panelInput = document.getElementById(`panel-city-search`);
+      if (headerInput) headerInput.value = q;
+      if (panelInput) panelInput.value = q;
+
+      if (!q) {
+        setText(`search-feedback`, `Enter a city name (for example Bern, Tokyo, Oslo, or Iqaluit) to run a lookup.`);
+        return;
+      }
+
+      const norm = q.toLowerCase().normalize(`NFD`).replace(/[\u0300-\u036f]/g, ``);
+
+      // 1. Check 35 presets first
+      const presetMatch = PRESET_STATIONS.find(s => {
+        const sLabel = s.label.toLowerCase().normalize(`NFD`).replace(/[\u0300-\u036f]/g, ``);
+        const sShort = s.shortName.toLowerCase().normalize(`NFD`).replace(/[\u0300-\u036f]/g, ``);
+        return sShort === norm || sLabel.includes(norm) || sShort.includes(norm);
+      });
+
+      if (presetMatch) {
+        selectPresetStation(presetMatch.id);
+        setText(`search-feedback`, `Resolved "${q}" to preset station ${presetMatch.label} (${presetMatch.lat.toFixed(4)}, ${presetMatch.lon.toFixed(4)}).`);
+        return;
+      }
+
+      // 2. Check extended global gazetteer
+      const extMatch = EXTENDED_CITIES.find(c => {
+        const cName = c.shortName.toLowerCase().normalize(`NFD`).replace(/[\u0300-\u036f]/g, ``);
+        const cCountry = c.country.toLowerCase().normalize(`NFD`).replace(/[\u0300-\u036f]/g, ``);
+        return cName === norm || cName.includes(norm) || `${cName} ${cCountry}`.includes(norm);
+      });
+
+      if (extMatch) {
+        appState.activeStationId = `custom`;
+        const selectEl = document.getElementById(`station-select`);
+        if (selectEl) selectEl.value = `custom`;
+
+        const telemetry = synthesizeCoordinateTelemetry(extMatch.lat, extMatch.lon, extMatch);
+        renderTelemetry(telemetry);
+        if (appState.leafletMap) {
+          appState.leafletMap.flyTo([extMatch.lat, extMatch.lon], 4, { duration: 0.5 });
+        }
+        setText(`search-feedback`, `Nominatim forward match: ${extMatch.shortName}, ${extMatch.country} (${extMatch.lat.toFixed(4)}, ${extMatch.lon.toFixed(4)}).`);
+        appendActivityLog(`City search "${q}" resolved -> ${extMatch.shortName}, ${extMatch.country}`);
+        persistAppState();
+        return;
+      }
+
+      // 3. Check if user typed "lat, lon"
+      const coordMatch = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+      if (coordMatch) {
+        const lat = parseFloat(coordMatch[1]);
+        const lon = parseFloat(coordMatch[2]);
+        if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+          queryCustomCoordinate(lat, lon);
+          setText(`search-feedback`, `Parsed coordinates ${lat.toFixed(4)}, ${lon.toFixed(4)} directly.`);
+          return;
+        }
+      }
+
+      // 4. Deterministic fallback so any query still produces helpful feedback without erroring silently
+      setText(`search-feedback`, `City "${q}" was not found in the offline gazetteer. Try one of the 35 global presets, 80+ major world cities, or enter "lat, lon" coordinates.`);
+      appendActivityLog(`City search "${q}": no exact gazetteer match.`);
+    }
+
+    function searchCityFromHeader() {
+      const el = document.getElementById(`header-city-search`);
+      executeCitySearch(el ? el.value : ``);
+    }
+
+    function searchCityFromPanel() {
+      const el = document.getElementById(`panel-city-search`);
+      executeCitySearch(el ? el.value : ``);
+    }
+
+    function setTempUnit(unit) {
+      appState.tempUnit = unit === `F` ? `F` : `C`;
+      const btnC = document.getElementById(`btn-unit-c`);
+      const btnF = document.getElementById(`btn-unit-f`);
+      if (btnC) btnC.classList.toggle(`is-active`, appState.tempUnit === `C`);
+      if (btnF) btnF.classList.toggle(`is-active`, appState.tempUnit === `F`);
+
+      if (appState.currentTelemetry) {
+        renderTelemetry(appState.currentTelemetry);
+      }
+      appendActivityLog(`Switched display unit to °${appState.tempUnit}.`);
+      persistAppState();
+    }
+
+    function setLogTab(tab) {
+      appState.activeTab = tab;
+      [`report`, `meteo`, `nominatim`].forEach(name => {
+        const btn = document.getElementById(`tab-${name}`);
+        if (btn) {
+          const active = name === tab;
+          btn.classList.toggle(`is-active`, active);
+          btn.setAttribute(`aria-selected`, active ? `true` : `false`);
+        }
+      });
+      renderLogOutput();
+    }
+
+    function clearDiagnosticLog() {
+      appState.logs = [];
+      renderActivityLog();
+      setText(`status-message`, `Diagnostic event log cleared.`);
+    }
+
+    function saveDiagnosticReport() {
+      const t = appState.currentTelemetry;
+      if (!t) return;
+      const report = buildFormattedReport(t);
+      const filename = `open_meteo_mx52_${t.name.toLowerCase().replace(/[^a-z0-9]+/g, `_`)}_${t.obsTime.slice(0, 10)}.txt`;
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: report,
+          contentType: `text/plain`,
+          encoding: `UTF-8`,
+          filename
+        });
+      } else {
+        const blob = new Blob([report], { type: `text/plain;charset=utf-8` });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement(`a`);
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+      appendActivityLog(`Exported formatted weather report: ${filename}`);
+    }
+
+    function zoomMap(delta) {
+      if (!appState.leafletMap) return;
+      const next = Math.max(1, Math.min(6, appState.leafletMap.getZoom() + delta));
+      appState.leafletMap.setZoom(next);
+    }
+
+    function resetMapView() {
+      if (!appState.leafletMap) return;
+      appState.leafletMap.setView([24, 12], 2);
+    }
+
+    function resetWmoFilter() {
+      const qEl = document.getElementById(`wmo-filter-input`);
+      const cEl = document.getElementById(`wmo-category-select`);
+      if (qEl) qEl.value = ``;
+      if (cEl) cEl.value = `all`;
+      renderWmoTable();
+    }
+
+    // =========================================================================
+    // 10. INITIALIZATION & STATE PERSISTENCE
+    // =========================================================================
+    function populateStationControls() {
+      const selectEl = document.getElementById(`station-select`);
+      const chipsEl = document.getElementById(`station-chips`);
+
+      if (selectEl) {
+        const opts = PRESET_STATIONS.map(s => `<option value="${s.id}">${escapeHtml(s.label)}</option>`).join(``);
+        selectEl.innerHTML = `${opts}<option value="custom">Custom Coordinates</option>`;
+      }
+
+      if (chipsEl) {
+        chipsEl.innerHTML = PRESET_STATIONS.map(s => `
+          <button type="button" class="station-chip" data-station-id="${s.id}" onclick="selectPresetStation('${s.id}')">${escapeHtml(s.shortName)}</button>
+        `).join(``);
+      }
+    }
+
+    function updateStationChipsUI() {
+      const chips = document.querySelectorAll(`.station-chip`);
+      chips.forEach(chip => {
+        chip.classList.toggle(`is-active`, chip.dataset.stationId === appState.activeStationId);
+      });
+    }
+
+    async function persistAppState() {
+      if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== `function`) return;
+      try {
+        await window.notebookAppApi.setAppState({
+          activeStationId: appState.activeStationId,
+          tempUnit: appState.tempUnit,
+          lat: appState.currentTelemetry ? appState.currentTelemetry.lat : 46.9481,
+          lon: appState.currentTelemetry ? appState.currentTelemetry.lon : 7.4474
+        });
+      } catch (e) {
+        // Ignore persistence errors in standalone preview
+      }
+    }
+
+    async function initializeStation() {
+      if (typeof lucide !== `undefined`) {
+        lucide.createIcons();
+      }
+      populateStationControls();
+      initVectorMap();
+
+      let restored = null;
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          restored = await window.notebookAppApi.getAppState();
+        } catch (e) {
+          restored = null;
+        }
+      }
+
+      if (restored && restored.tempUnit === `F`) {
+        appState.tempUnit = `F`;
+        const btnC = document.getElementById(`btn-unit-c`);
+        const btnF = document.getElementById(`btn-unit-f`);
+        if (btnC) btnC.classList.remove(`is-active`);
+        if (btnF) btnF.classList.add(`is-active`);
+      }
+
+      if (restored && restored.activeStationId && restored.activeStationId !== `custom`) {
+        const found = PRESET_STATIONS.find(s => s.id === restored.activeStationId);
+        if (found) {
+          appState.activeStationId = found.id;
+          const selectEl = document.getElementById(`station-select`);
+          if (selectEl) selectEl.value = found.id;
+          renderTelemetry(buildTelemetryFromPreset(found));
+          appendActivityLog(`Restored station session: ${found.label}`);
+        } else {
+          selectPresetStation(`bern`);
+        }
+      } else if (restored && restored.activeStationId === `custom` && typeof restored.lat === `number` && typeof restored.lon === `number`) {
+        queryCustomCoordinate(restored.lat, restored.lon);
+      } else {
+        const bern = PRESET_STATIONS[0];
+        appState.activeStationId = bern.id;
+        const selectEl = document.getElementById(`station-select`);
+        if (selectEl) selectEl.value = bern.id;
+        renderTelemetry(buildTelemetryFromPreset(bern));
+        appendActivityLog(`Initialized Open-Meteo Weather Station mX52 at Bern (46.9481° N, 7.4474° E).`);
+      }
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, initializeStation);
+  </script>
+</body>
+</html>
