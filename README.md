@@ -1,7 +1,9 @@
 # meteobox
 weatherstation with forecasting and reverse geocoding
 In the Weather & Meteo Overview Web App, the weather forecast and meteo data are powered directly by client-side JavaScript running in your browser.
-Depending on the specific location selected, the app utilizes open, keyless meteorological data feeds (such as the Open-Meteo API) alongside client-side meteorological calculation models. 
+https://raw.githack.com/maxkleiner/meteobox/main/source/meteomax4.htm
+
+Depending on the specific location selected, the app utilizes open, keyless meteorological data feeds (such as the Open-Meteo API) alongside client-side meteorological calculation models and telemetry. 
 This allows it to generate real-time metrics, hourly trends, and 7-day forecasts dynamically without requiring backend servers or private API keys.
 
 <img width="922" height="494" alt="1512ResolverScreenshot2026-12-17213245" src="https://github.com/user-attachments/assets/eb131bfc-94a6-407d-bb17-3f6773480160" />
