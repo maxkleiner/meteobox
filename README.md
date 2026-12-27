@@ -1,0 +1,20 @@
+# meteobox
+weatherstation with forecasting and reverse geocoding
+In the Weather & Meteo Overview Web App, the weather forecast and meteo data are powered directly by client-side JavaScript running in your browser.
+Depending on the specific location selected, the app utilizes open, keyless meteorological data feeds (such as the Open-Meteo API) alongside client-side meteorological calculation models. 
+This allows it to generate real-time metrics, hourly trends, and 7-day forecasts dynamically without requiring backend servers or private API keys.
+
+<img width="922" height="494" alt="1512ResolverScreenshot2026-12-17213245" src="https://github.com/user-attachments/assets/eb131bfc-94a6-407d-bb17-3f6773480160" />
+
+OpenWeatherMap: Features a dedicated Weather Stations API 3.0 (supporting METAR and CWOP data protocols), allowing developers and about 80000 station owners to register 
+unique station identifiers and upload live hardware measurements (temperature, wind, surface pressure, humidity, rain) directly to the platform.
+Open-Meteo: Queries continuous spatial grid coordinates rather than managing individual user-submitted station hardware profiles. 
+In client applications (such as the maXbox mX52 dashboard), location queries are typically organized via coordinate pickers or preset city lists (such as 55 global cities).
+
+<img width="2720" height="1530" alt="Weather_Station_Functional_Architecture_Infographic55" src="https://github.com/user-attachments/assets/8a9270d0-fdcd-4ccf-906a-49a31e0061dc" />
+
+OpenWeatherMap: Managed via user API keys (APPID) through a unified suite (such as the One Call API 3.0), offering a free tier of 1,000 API calls per day along with 
+pay-per-call and subscription options.
+Open-Meteo: Operates an open REST endpoint (https://api.open-meteo.com/v1/forecast) that can be queried directly without mandatory API key authentication for standard requests.
+
+<img width="2720" height="1530" alt="Weather_Station_Telemetry_Operational_Guide55" src="https://github.com/user-attachments/assets/7d508d6b-0daf-402a-8a39-d21ac052af5c" />
