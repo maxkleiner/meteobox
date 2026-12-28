@@ -15,7 +15,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-  //<script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <!--<script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>-->
 
   <style>
     :root {
@@ -979,7 +979,7 @@
     <header class="station-header">
       <div>
         <h1 class="page-title">Open-Meteo Weather Station maXboxJS</h1>
-        <p class="page-subtitle">Real-time WMO surface telemetry, barometric sea-level pressure diagnostics, 7-day forecast analytics, and Nominatim reverse geocoding across 55 global stations or custom coordinates V2.7.</p>
+        <p class="page-subtitle">Real-time WMO surface telemetry, barometric sea-level pressure diagnostics, 7-day forecast analytics, and Nominatim reverse geocoding across 55 global grid stations or custom coordinates V2.7.</p>
       </div>
       
       <section class="city-search-box" aria-label="Direct city search via Nominatim forward geocoding">
@@ -1286,7 +1286,8 @@
 
     <footer class="page-footer">
       <span>Sources: Open-Meteo Forecast REST API (open-meteo.com), Nominatim OpenStreetMap Reverse Geocoding (nominatim.openstreetmap.org), Natural Earth 50m Vector Boundaries (public domain).</span>
-      <span>maXbox Weather Station Reference Implementation https://github.com/maxkleiner/meteobox</span>
+      <!--<span>maXbox Weather Station Reference Implementation https://github.com/maxkleiner/meteobox</span>-->
+      <span>maXbox Weather Station Reference Implementation <a href="https://github.com/maxkleiner/meteobox" target="_blank">https://github.com/maxkleiner/meteobox</a></span>
     </footer>
   </div>
 
@@ -1294,7 +1295,7 @@
 
   /*55 Stations V2.7 by maXboxJS */
   <script>
-    const PRESETS = 50;
+    const PRESETS = 55;
     const STATIONS = [
       { id: `bern`, name: `Bern`, country: `Switzerland`, lat: 46.9480, lon: 7.4500, approxElev: 542 },
       { id: `zurich`, name: `Zurich`, country: `Switzerland`, lat: 47.3769, lon: 8.5417, approxElev: 408 },
@@ -1430,6 +1431,15 @@
 
     function getCssToken(name) {
       return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+    
+    function changespan() {
+    var spans = document.querySelectorAll('span.image');
+    for (var i = spans.length; i--; ) {
+        var a = document.createElement('a');
+        a.href = "http://domain.com";
+        spans[i].appendChild(a).appendChild(a.previousSibling);
+      }
     }
 
     function hexToRgba(hex, alpha) {
@@ -2290,19 +2300,22 @@
     
     function checkCustom() {
       const select = document.getElementById(`city-select`);
-      if (!select) return;
       //alert(appState.isNominatim)
+      if (!select) return;
+      //alert(select.value)
       // alert(appState.isChips)
       //const input = document.getElementById(`city-search-input`);
       const val = select.value;
       //if (val === `custom` && appState.isChips) {
-      if (appState.isNominatim && appState.isChips) {
+        if (val === `custom` && appState.isNominatim) {
+      //if (val === `custom`) {
+      //if (appState.isNominatim && appState.isChips) {
         const heroName = document.getElementById(`hero-station-name`);
         heroName.textContent = appState.shortname;
         //alert("fetch station data async")
          appState.isNominatim = false;
          appState.isChips = false;
-        // alert(appState.shortname)
+         //alert(appState.shortname)
       }
       //selectStationById(val);
       //alert(appState.isNominatim)
@@ -2429,6 +2442,8 @@
       //alert(appState.shortname)
       //const select = document.getElementById(`city-select`);
       //alert(select.value)
+      // to differantiate nominatim coords to station map coords
+      //alert(appState.shortname)
       checkCustom()
       /*if (appState.isNominatim) {
         const heroName = document.getElementById(`hero-station-name`);
@@ -3357,7 +3372,9 @@
         if (lonInput) lonInput.value = lon.toFixed(4);
         syncActiveStationHighlight();
         updateMapMarker(lat, lon, `Map Click Point`, false);
+        appState.isNominatim = false;        // to prevent overriden nominatim display
         fetchStationData();
+        //alert("click on map")
         //btn-fetch.click()
       });    //*/
       //btn-fetch.click()
