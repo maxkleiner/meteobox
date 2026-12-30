@@ -1,1 +1,16 @@
+The **Open-Meteo Weather Station (maXboxJS)** application operates by querying live REST APIs to fetch weather telemetry, reverse-geocoding coordinates, and processing forecast metrics across interactive visual components.
 
+### Core Functional Workflows
+
+* **REST API Query & Telemetry Retrieval**: The application constructs a `GET` request to the Open-Meteo API (`https://api.open-meteo.com/v1/forecast`), passing `latitude`, `longitude`, `timezone=auto`, 
+and parameters requesting current, hourly, and daily metrics. It fetches real-time surface metrics including 2m temperature, relative humidity, surface pressure, sea-level pressure (`pressure_msl`), 
+10m wind speed, wind direction bearing, and weather codes.
+* **Reverse Geocoding**: Coordinates are sent to the **Nominatim OpenStreetMap API** to resolve geographic latitude and longitude into a structured location breakdown (Place/City, County/Region, State/Canton, and Country).
+* **7-Day Forecast & Barometric Pressure Curves**: The system parses daily series arrays to display a **7-day outlook** with daily maximum/minimum 2m temperatures and precipitation probabilities. 
+It also plots **24-hour surface vs. sea-level pressure curves** comparing hourly `surface_pressure` against `pressure_msl` to analyze elevation offsets and barometric trends.
+* **Global Station Map**: Built on a Leaflet vector basemap, the interface lets users select from preset global grid station markers or click any coordinate on the map to trigger a new weather fetch.
+* **WMO Weather Code Decoder**: Translates standard World Meteorological Organization numerical weather codes into condition descriptions, emoji indicators, and Object Pascal UTF-16 hex literals.
+
+---
+
+📊 I could generate a written architectural report comparing these Open-Meteo API payload parameters with OpenWeatherMap endpoints if you'd like to analyze their data structures side-by-side.
