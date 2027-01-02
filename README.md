@@ -5,9 +5,9 @@ https://raw.githack.com/maxkleiner/meteobox/main/source/meteomax4.htm
 
 Docu Overview:
 Open-Meteo Weather Station maXboxJS
-Tutor 210 Weather Station Box, December 2026
-Tutor 210_1 Operation Guide (User Guideline), January 2027
-Tutor 210_2 Code Operation Manual (System Manual), January 2027
+- Tutor 210 Weather Station Box, December 2026
+- Tutor 210_1 Operation Guide (User Guideline), January 2027
+- Tutor 210_2 Code Operation Manual (System Manual), January 2027
 
 Depending on the specific location selected, the app utilizes open, keyless meteorological data feeds (such as the Open-Meteo API) alongside client-side meteorological calculation models and telemetry. 
 This allows it to generate real-time metrics, hourly trends, and 7-day forecasts dynamically without requiring backend servers or private API keys.
